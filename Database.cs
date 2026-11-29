@@ -392,8 +392,8 @@ namespace LMS.Data
             ContinuousAssessmentSubject s = new ContinuousAssessmentSubject("Programming", 5,
                 "Introduction to Programming", "Dr. Johnson", code);
             s.SetAssignments(new List<Assignment>() {
-                new Assignment("Assignment 1", 50, "First Assignment"),
-                new Assignment("Assignment 2", 150, "Second Assignment")
+                new Assignment("Assignment 1", 50),
+                new Assignment("Assignment 2", 150)
             });
             return s;
         }

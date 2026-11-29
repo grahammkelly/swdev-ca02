@@ -258,15 +258,15 @@ public class DisplayDataModelTester : Tester {
 
     ContinuousAssessmentSubject cas1 = new ContinuousAssessmentSubject("Continuous Assessment Subject 1", 10, 
         "Description for Continuous Assessment Subject 1", "Lecturer 1", "CAS1");
-    cas1.AddAssignment(new Assignment("Assessment 1", 100, "Assessment 1"));
+    cas1.AddAssignment(new Assignment("Assessment 1", 100));
     testDB.AddUpdateSubject(cas1);
     ContinuousAssessmentSubject cas2 = new ContinuousAssessmentSubject("Continuous Assessment Subject 2", 10, 
         "Description for Continuous Assessment Subject 2", "Lecturer 2", "CAS2");
-    cas2.AddAssignment(new Assignment("Assessment 2", 100, "Assessment 2"));
+    cas2.AddAssignment(new Assignment("Assessment 2", 100));
     testDB.AddUpdateSubject(cas2);
     ContinuousAssessmentSubject cas3 = new ContinuousAssessmentSubject("Continuous Assessment Subject 3", 10, 
         "Description for Continuous Assessment Subject 3", "Lecturer 3", "CAS3");
-    cas3.AddAssignment(new Assignment("Assessment 3", 100, "Assessment 3"));
+    cas3.AddAssignment(new Assignment("Assessment 3", 100));
     testDB.AddUpdateSubject(cas3);
     
     CourseDAO c1 = new CourseDAO("Course 1", "Description for Course 1", "C1");

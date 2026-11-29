@@ -153,7 +153,7 @@ namespace LMS.Data {
         public void SetAssignments(List<Assignment> newAssignments) {
             _assignments.Clear();
             //Make sure the Assignments are completely disconnected from the original list so changes outside to the `newAssignments` list don't affect the internal list
-            newAssignments.ForEach(it => _assignments.Add(new Assignment(it.Title, it.Weight, it.Description)));
+            newAssignments.ForEach(it => _assignments.Add(new Assignment(it.Title, it.Weight)));
             RebalanceAssignmentWeights();   //Make sure the grade weights are appropriate
         }
 
@@ -176,18 +176,16 @@ namespace LMS.Data {
     [Serializable]
     public class Assignment {
         public string Title { get; private set; }
-        public long Weight { get; set; }    //Not sure what modifier to use on the setter, I want it only accessible in _this file_
-        public string Description { get; private set; }
+        public long Weight { get; set; }
 
         [JsonConstructor]
-        public Assignment(string title, long weight, string description) {
+        public Assignment(string title, long weight) {
             Title = title;
             Weight = weight;
-            Description = description;
         }
 
         public override string ToString() {
-            return $"Assignment: {Title}, Weight: {Weight}, Description: {Description}";
+            return $"Assignment: {Title}, Weight: {Weight}";
         }
     }
 }
