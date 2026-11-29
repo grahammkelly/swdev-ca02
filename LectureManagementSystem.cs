@@ -22,8 +22,9 @@ namespace LMS;
 
 public class LectureManagementSystem {
     public static int Main(string[] args) {
-        Logger.InitializeLogger("./output.log", LogLevel.Debug);
+        Logger.InitializeLogger("./output.log", LogLevel.Trace);
         Logger.LogWithBlanks(LogLevel.Info, "Starting Lecture Management System", 10);
+        
         new LectureManagementSystem().RunLMS();
         return 0;   //OK
     }
@@ -35,12 +36,18 @@ public class LectureManagementSystem {
         DataStore db = PrepopulateDatabase();
 
         try {
-            new LMSMainMenuUI(db).UILoop();
+            //Uncomment below to run the test UIs
+            // new TestUI(12).Display();
+            // new TestUI().Display();
+
+            //Run the UI for the LMS
+            new LmsUI().Display();
         } catch (Exception ex) {
             Logger.Error($"An error occurred: {ex.Message}");
         } finally {
             Logger.Info("Saving data to file system");
             db.Save();
+            Console.CursorVisible = true;
         }
 
     }
@@ -54,6 +61,14 @@ public class LectureManagementSystem {
         prepopulatedSubjects(ds);
 
         //Now add sample courses
+        prepopulateCourses(ds);
+
+        //Now have the Display DataStore start listening for changes occurring on the Database
+        ds.ListenForDataChanges();
+        return ds;
+    }
+
+    public void prepopulateCourses(DataStore ds) {
         if (ds.GetCourse("COMPSCI-L8") == null) {
             Course bscCompSci = new Course("BSc (Hons) Computer Science", "COMPSCI-L8", 
                     "Level 8, Bachelor of Science in Computer Science");
@@ -91,38 +106,36 @@ public class LectureManagementSystem {
             ds.AddUpdateCourse(arts);
             Logger.Info($"Created course - {arts}");
         }
-
-        return ds;
     }
 
     private void prepopulatedSubjects(DataStore ds) {
         if (ds.GetSubject("PROG001") == null) {
             ContinuousAssessmentSubject prog001 = new ContinuousAssessmentSubject("Software Development", 50, 
                     "Introductory Software Development", "Joe Blogs", "PROG001");
-            prog001.AddAssignment(new Assignment("Console application CA1", 60, "Console Application to do XXXXXX"));
-            prog001.AddAssignment(new Assignment("Console application CA2", 40, "Another Console Application to do YYYYYY"));
+            prog001.AddAssignment(new Assignment("Console application CA1", 60));
+            prog001.AddAssignment(new Assignment("Console application CA2", 40));
             ds.AddUpdateSubject(prog001);
         }
 
         if (ds.GetSubject("PROG002") == null) {
             ContinuousAssessmentSubject prog002 = new ContinuousAssessmentSubject("Advanced Software Development", 40, 
                     "Advanced topics in Software Development", "John Smith", "PROG002");
-            prog002.AddAssignment(new Assignment("GUI Application CA1", 50, "Advanced GUI Application to do ZZZZZZ"));
+            prog002.AddAssignment(new Assignment("GUI Application CA1", 50));
             ds.AddUpdateSubject(prog002);
         }
 
         if (ds.GetSubject("FINAL001") == null) {
             ContinuousAssessmentSubject finalProject = new ContinuousAssessmentSubject("Final Project", 60, 
                     "Capstone project for the course", "Alice Johnson", "FINAL001");
-            finalProject.AddAssignment(new Assignment("Final Project Proposal", 20, "Submit project proposal"));
-            finalProject.AddAssignment(new Assignment("Final Project Implementation", 80, "Implement the final project"));
+            finalProject.AddAssignment(new Assignment("Final Project Proposal", 20));
+            finalProject.AddAssignment(new Assignment("Final Project Implementation", 80));
             ds.AddUpdateSubject(finalProject);
         }
 
         if (ds.GetSubject("PROC001") == null) {
             ContinuousAssessmentSubject proc001 = new ContinuousAssessmentSubject("Software Process", 30, 
                     "Introduction to Software Process", "Jane Doe", "PROC001");
-            proc001.AddAssignment(new Assignment("Use case modeling, CA01", 100, "Model use cases for a LMS system"));
+            proc001.AddAssignment(new Assignment("Use case modeling, CA01", 100));
             ds.AddUpdateSubject(proc001);
         }
 
@@ -158,14 +171,14 @@ public class LectureManagementSystem {
         if (ds.GetSubject("SDETH01") == null) {
             ContinuousAssessmentSubject ethicsOfSD = new ContinuousAssessmentSubject("Ethics in Software Development", 20,
                     "Ethical considerations in software development", "Laura White", "SDETH01");
-            ethicsOfSD.AddAssignment(new Assignment("Ethics Case Study", 100, "Analyze an ethics case study in software development"));
+            ethicsOfSD.AddAssignment(new Assignment("Ethics Case Study", 100));
             ds.AddUpdateSubject(ethicsOfSD);
         }
 
         if (ds.GetSubject("AIETH01") == null) {
             ContinuousAssessmentSubject aiEthics = new ContinuousAssessmentSubject("AI Ethics", 25,
                     "Ethical considerations in AI development", "David Green", "AIETH01");
-            aiEthics.AddAssignment(new Assignment("AI Ethics Case Study", 100, "Analyze an AI ethics case study"));
+            aiEthics.AddAssignment(new Assignment("AI Ethics Case Study", 100));
             ds.AddUpdateSubject(aiEthics);
         }
 
@@ -178,10 +191,10 @@ public class LectureManagementSystem {
         if (ds.GetSubject("ALG01") == null) {
             ContinuousAssessmentSubject algorithms = new ContinuousAssessmentSubject("Algorithms", 30,
                     "Study of algorithms in computer science", "Bob Johnson", "ALG01");
-            algorithms.AddAssignment(new Assignment("Algorithm Analysis", 25, "Analyze the complexity of given algorithms"));
-            algorithms.AddAssignment(new Assignment("Big O Notation", 25, "Analyze the Big O complexity of given algorithms"));
-            algorithms.AddAssignment(new Assignment("Bubble Sort", 25, "Implement and analyze various sorting algorithms"));
-            algorithms.AddAssignment(new Assignment("Sorting Algorithms", 25, "Implement and analyze various sorting algorithms"));
+            algorithms.AddAssignment(new Assignment("Algorithm Analysis", 25));
+            algorithms.AddAssignment(new Assignment("Big O Notation", 25));
+            algorithms.AddAssignment(new Assignment("Bubble Sort", 25));
+            algorithms.AddAssignment(new Assignment("Sorting Algorithms", 25));
             ds.AddUpdateSubject(algorithms);
         }
 
