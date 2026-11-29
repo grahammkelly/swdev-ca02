@@ -174,8 +174,6 @@ public class Course {
   public string Description { get; set; }
   public Dictionary<long, List<Subject>> SubjectsByYear = new Dictionary<long, List<Subject>>();
 
-  public static Course EmptyCourse() => new Course("", "", "");
-
   public Course(string title, string code, string description, Dictionary<long, List<Subject>> subjectsByYear) : 
         this(title, code, description){
     SubjectsByYear = subjectsByYear;
