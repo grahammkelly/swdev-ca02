@@ -48,7 +48,11 @@ public class DataStore : ChangeNotificationReceiver {
     LoadSubjectData();
     LoadCourseData();
 
-    _db.RegisterForNotifications(this);
+    // ListenForDataChanges();
+  }
+
+  public void ListenForDataChanges() {
+      _db.RegisterForNotifications(this);
   }
 
   public void Save() {
