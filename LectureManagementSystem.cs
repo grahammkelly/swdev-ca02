@@ -24,13 +24,12 @@ public class LectureManagementSystem {
     public static int Main(string[] args) {
         Logger.InitializeLogger("./output.log", LogLevel.Trace);
         Logger.LogWithBlanks(LogLevel.Info, "Starting Lecture Management System", 10);
-        
+
         new LectureManagementSystem().RunLMS();
         return 0;   //OK
     }
 
-    public LectureManagementSystem() {
-    }
+    public LectureManagementSystem() {}
 
     public void RunLMS() {
         DataStore db = PrepopulateDatabase();
@@ -52,10 +51,10 @@ public class LectureManagementSystem {
 
     }
 
-
+    //Added just to make sure there is _some_ data on the database when we first run the application
     private DataStore PrepopulateDatabase() {
         DataStore ds = DataFactory.GetDatastore();
-    
+
         // Add prepopulation logic here if needed
         //Set up some sample subjects
         prepopulatedSubjects(ds);
@@ -70,7 +69,7 @@ public class LectureManagementSystem {
 
     public void prepopulateCourses(DataStore ds) {
         if (ds.GetCourse("COMPSCI-L8") == null) {
-            Course bscCompSci = new Course("BSc (Hons) Computer Science", "COMPSCI-L8", 
+            Course bscCompSci = new Course("BSc (Hons) Computer Science", "COMPSCI-L8",
                     "Level 8, Bachelor of Science in Computer Science");
             bscCompSci.AddSubjectByYear(1, ds.GetSubject("PROG001"));
             bscCompSci.AddSubjectByYear(1, ds.GetSubject("PROC001"));
@@ -80,12 +79,12 @@ public class LectureManagementSystem {
             bscCompSci.AddSubjectByYear(3, ds.GetSubject("ALGO01"));
             bscCompSci.AddSubjectByYear(3, ds.GetSubject("MATH01"));
             bscCompSci.AddSubjectByYear(4, ds.GetSubject("FINAL001"));
-            ds.AddUpdateCourse(bscCompSci);
+            ds.AddUpdateCourse(bscCompSci);            
             Logger.Info($"Created course - {bscCompSci}");
         }
-        
+
         if (ds.GetCourse("COMPSCI-L7") == null) {
-            Course degCompSci = new Course("Degree in Computer Science", "COMPSCI-L7", 
+            Course degCompSci = new Course("Degree in Computer Science", "COMPSCI-L7",
                     "Level 7, Degree in Computer Science");
             degCompSci.AddSubjectByYear(1, ds.GetSubject("PROG001"));
             degCompSci.AddSubjectByYear(1, ds.GetSubject("PROC001"));
@@ -97,7 +96,7 @@ public class LectureManagementSystem {
         }
 
         if (ds.GetCourse("ARTS-L7") == null) {
-            Course arts = new Course("Bachelor of Arts", "ARTS-L7", 
+            Course arts = new Course("Bachelor of Arts", "ARTS-L7",
                     "Level 7, Bachelor of Arts and other useless stuff");
             arts.AddSubjectByYear(1, ds.GetSubject("READ01"));
             arts.AddSubjectByYear(1, ds.GetSubject("ETHICS01"));
@@ -110,7 +109,7 @@ public class LectureManagementSystem {
 
     private void prepopulatedSubjects(DataStore ds) {
         if (ds.GetSubject("PROG001") == null) {
-            ContinuousAssessmentSubject prog001 = new ContinuousAssessmentSubject("Software Development", 50, 
+            ContinuousAssessmentSubject prog001 = new ContinuousAssessmentSubject("Software Development", 50,
                     "Introductory Software Development", "Joe Blogs", "PROG001");
             prog001.AddAssignment(new Assignment("Console application CA1", 60));
             prog001.AddAssignment(new Assignment("Console application CA2", 40));
@@ -118,14 +117,14 @@ public class LectureManagementSystem {
         }
 
         if (ds.GetSubject("PROG002") == null) {
-            ContinuousAssessmentSubject prog002 = new ContinuousAssessmentSubject("Advanced Software Development", 40, 
+            ContinuousAssessmentSubject prog002 = new ContinuousAssessmentSubject("Advanced Software Development", 40,
                     "Advanced topics in Software Development", "John Smith", "PROG002");
             prog002.AddAssignment(new Assignment("GUI Application CA1", 50));
             ds.AddUpdateSubject(prog002);
         }
 
         if (ds.GetSubject("FINAL001") == null) {
-            ContinuousAssessmentSubject finalProject = new ContinuousAssessmentSubject("Final Project", 60, 
+            ContinuousAssessmentSubject finalProject = new ContinuousAssessmentSubject("Final Project", 60,
                     "Capstone project for the course", "Alice Johnson", "FINAL001");
             finalProject.AddAssignment(new Assignment("Final Project Proposal", 20));
             finalProject.AddAssignment(new Assignment("Final Project Implementation", 80));
@@ -133,26 +132,26 @@ public class LectureManagementSystem {
         }
 
         if (ds.GetSubject("PROC001") == null) {
-            ContinuousAssessmentSubject proc001 = new ContinuousAssessmentSubject("Software Process", 30, 
+            ContinuousAssessmentSubject proc001 = new ContinuousAssessmentSubject("Software Process", 30,
                     "Introduction to Software Process", "Jane Doe", "PROC001");
             proc001.AddAssignment(new Assignment("Use case modeling, CA01", 100));
             ds.AddUpdateSubject(proc001);
         }
 
         if (ds.GetSubject("LAW01") == null) {
-            TestedSubject patentLaw = new TestedSubject("Patent Law", 20, 
+            TestedSubject patentLaw = new TestedSubject("Patent Law", 20,
                     "Introduction to Patent Law as it applies to software", "Richard Roe", "LAW01", 120);
             ds.AddUpdateSubject(patentLaw);
         }
 
         if (ds.GetSubject("LAW02") == null) {
-            TestedSubject softwareLaw = new TestedSubject("Software Law", 25, 
+            TestedSubject softwareLaw = new TestedSubject("Software Law", 25,
                     "Introduction to Software Law", "Emily Davis", "LAW02", 90);
             ds.AddUpdateSubject(softwareLaw);
         }
 
         if (ds.GetSubject("PSYC01") == null) {
-            TestedSubject psychology = new TestedSubject("Psychology", 30, 
+            TestedSubject psychology = new TestedSubject("Psychology", 30,
                     "Introduction to Psychology", "Michael Brown", "PSYC01", 100);
             ds.AddUpdateSubject(psychology);
         }

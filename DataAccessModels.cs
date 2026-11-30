@@ -13,11 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://gnu.org>.
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json.Serialization;
-using System.Threading.Tasks;
 
 namespace LMS.Data {
 
@@ -30,7 +26,7 @@ namespace LMS.Data {
         public Dictionary<long, List<string>> SubjectCodesByYear {
             get => _subjectCodesByYear.ToDictionary(entry => entry.Key, entry => entry.Value.AsReadOnly().ToList());
         }
-    
+
         public string Description { get; private set; }
         public string Code { get => _code; private set => _code = value.ToUpper(); }
 
@@ -46,7 +42,7 @@ namespace LMS.Data {
             _subjectCodesByYear = subjectCodesByYear;
         }
 
-    
+
         public void AddSubjectByYear(long year, Subject? subject) {
             if (subject == null) return;
             AddSubjectCodeByYear(year, subject.Code);
@@ -63,7 +59,8 @@ namespace LMS.Data {
 
         public List<string> GetSubjectCodesForYear(long year) {
             //Make sure the returned list cannot be amended
-            return _subjectCodesByYear.ContainsKey(year) ? 
+            return _subjectCodesByYear.ContainsKey(year) ?
+
                     _subjectCodesByYear[year].AsReadOnly().ToList() : new List<string>();
         }
 
@@ -143,11 +140,12 @@ namespace LMS.Data {
         }
     }
 
-    [Serializable]  
+    [Serializable]
+
     public class ContinuousAssessmentSubject : Subject {
         public override string GetClassType() => "ContinuousAssessmentSubject";
         private List<Assignment> _assignments = new List<Assignment>();
-        
+
         public List<Assignment> Assignments {
             get => _assignments.AsReadOnly().ToList();  //Don't allow the list to be amended after returning
             protected set {
@@ -156,7 +154,8 @@ namespace LMS.Data {
             }
         }
 
-        public ContinuousAssessmentSubject(string title, long credits, string description, string lecturer, string code) 
+        public ContinuousAssessmentSubject(string title, long credits, string description, string lecturer, string code)
+
                 : base(title, credits, description, lecturer, code) {
         }
 
@@ -180,7 +179,8 @@ namespace LMS.Data {
         }
 
         [JsonConstructor]
-        public ContinuousAssessmentSubject(string title, long credits, string description, string lecturer, string code, List<Assignment> assignments) 
+        public ContinuousAssessmentSubject(string title, long credits, string description, string lecturer, string code, List<Assignment> assignments)
+
                 : this(title, credits, description, lecturer, code) {
             SetAssignments(assignments == null ? new List<Assignment>() : assignments);
         }
@@ -202,7 +202,8 @@ namespace LMS.Data {
             RebalanceAssignmentWeights();
         }
 
-        //Makes sure the total weight of all assignments adds up to 100. This _may_ result in rounding errors for 
+        //Makes sure the total weight of all assignments adds up to 100. This _may_ result in rounding errors for
+
         // individual assignments but should be reasonably accurate
         private void RebalanceAssignmentWeights() {
             long totalWeight = _assignments.Aggregate(0L, (total, assignment) => total + assignment.Weight);

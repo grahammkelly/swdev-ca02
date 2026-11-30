@@ -27,7 +27,8 @@ public class DataFactory {
     }
 
     return INSTANCE;
-  } 
+  }
+
 }
 
 public class DataStore : ChangeNotificationReceiver {
@@ -125,8 +126,7 @@ public class DataStore : ChangeNotificationReceiver {
   }
 }
 
-
-
+//Covefrts the 'Course' and 'CourseDAO' objects back and forth for database and display purposes
 public class CourseConverter {
 
   private readonly Dictionary<string, Subject> _subjects;
@@ -167,14 +167,22 @@ public class CourseConverter {
   }
 }
 
-
+//Display model for the courses. Main difference is that it dereferences the subject codes to actual Subject objects 
+// for easier display and manipulation.
 public class Course {
   public string Title { get; set; }
   public string Code { get; set; }
   public string Description { get; set; }
   public Dictionary<long, List<Subject>> SubjectsByYear = new Dictionary<long, List<Subject>>();
 
-  public Course(string title, string code, string description, Dictionary<long, List<Subject>> subjectsByYear) : 
+
+  public Course(string title, string code, string description) {
+    Title = title;
+    Code = code;
+    Description = description;
+  }
+
+  public Course(string title, string code, string description, Dictionary<long, List<Subject>> subjectsByYear) :
         this(title, code, description){
     SubjectsByYear = subjectsByYear;
   }
@@ -200,14 +208,9 @@ public class Course {
     SubjectsByYear = CloneSubjectsByYear(other.SubjectsByYear);
   }
 
-  public Course(string title, string code, string description) {
-    Title = title;
-    Code = code;
-    Description = description;
-  }
-
   public void AddSubjectByYear(long year, Subject? s) {
     if (s == null) {  //Fast fail if null passed in!
+      Logger.Warning($"Attempted to add null subject to course {Code} for year {year}");
       return;
     }
 
@@ -231,7 +234,7 @@ public class Course {
     //OK, the year exists, and the subject is one for that year. Remove it
     SubjectsByYear[year].Remove(s);
 
-    //Now check if the subject list for that year is empty and remove the year if so.
+    //Check if the subject list for that year is now empty and remove the year if so.
     if (SubjectsByYear[year].Count == 0) {
       SubjectsByYear.Remove(year);
     }
@@ -250,7 +253,8 @@ public class Course {
   }
 }
 
-
+//Implements my tests. Run these by commenting the `StartUpObject` node in the csproj file and running 
+// `dotnet run -- RunTests.cs` (RunTests has the code to execute the tests).
 public class DisplayDataModelTester : Tester {
   public static void PrepareDisplayDataModelTests() {
     Tester.AddModuleTester(new DisplayDataModelTester());
@@ -258,36 +262,39 @@ public class DisplayDataModelTester : Tester {
 
   private DisplayDataModelTester() : base("Data models for display") {}
 
-
   protected override void ExecuteModuleTests() {
     // Implement tests for DisplayDataModel here
 
     Database testDB = DatabaseFactory.GetTestDatabaseInstance();
-    
+
     //Populate the test database with subjects and courses
         // TestedSubject(string title, long credits, string description, string lecturer, string code, long examDuration)
-    TestedSubject ts1 = new TestedSubject("Test Subject 1", 10, "Description for Tested Test Subject 1", "Lecturer 1", "TS1", 120);
+    TestedSubject ts1 = new TestedSubject("Test Subject 1", 10, 
+        "Description for Tested Test Subject 1", "Lecturer 1", "TS1", 120);
     testDB.AddUpdateSubject(ts1);
-    TestedSubject ts2 = new TestedSubject("Test Subject 2", 10, "Description for Tested Test Subject 2", "Lecturer 2", "TS2", 120);
+    TestedSubject ts2 = new TestedSubject("Test Subject 2", 10, 
+        "Description for Tested Test Subject 2", "Lecturer 2", "TS2", 120);
     testDB.AddUpdateSubject(ts2);
-    TestedSubject ts3 = new TestedSubject("Test Subject 3", 10, "Description for Tested Test Subject 3", "Lecturer 3", "TS3", 120);
+    TestedSubject ts3 = new TestedSubject("Test Subject 3", 10, 
+        "Description for Tested Test Subject 3", "Lecturer 3", "TS3", 120);
     testDB.AddUpdateSubject(ts3);
-    TestedSubject ts4 = new TestedSubject("Test Subject 4", 10, "Description for Tested Test Subject 4", "Lecturer 4", "TS4", 120);
+    TestedSubject ts4 = new TestedSubject("Test Subject 4", 10, 
+        "Description for Tested Test Subject 4", "Lecturer 4", "TS4", 120);
     testDB.AddUpdateSubject(ts4);
 
-    ContinuousAssessmentSubject cas1 = new ContinuousAssessmentSubject("Continuous Assessment Subject 1", 10, 
+    ContinuousAssessmentSubject cas1 = new ContinuousAssessmentSubject("Continuous Assessment Subject 1", 10,
         "Description for Continuous Assessment Subject 1", "Lecturer 1", "CAS1");
     cas1.AddAssignment(new Assignment("Assessment 1", 100));
     testDB.AddUpdateSubject(cas1);
-    ContinuousAssessmentSubject cas2 = new ContinuousAssessmentSubject("Continuous Assessment Subject 2", 10, 
+    ContinuousAssessmentSubject cas2 = new ContinuousAssessmentSubject("Continuous Assessment Subject 2", 10,
         "Description for Continuous Assessment Subject 2", "Lecturer 2", "CAS2");
     cas2.AddAssignment(new Assignment("Assessment 2", 100));
     testDB.AddUpdateSubject(cas2);
-    ContinuousAssessmentSubject cas3 = new ContinuousAssessmentSubject("Continuous Assessment Subject 3", 10, 
+    ContinuousAssessmentSubject cas3 = new ContinuousAssessmentSubject("Continuous Assessment Subject 3", 10,
         "Description for Continuous Assessment Subject 3", "Lecturer 3", "CAS3");
     cas3.AddAssignment(new Assignment("Assessment 3", 100));
     testDB.AddUpdateSubject(cas3);
-    
+
     CourseDAO c1 = new CourseDAO("Course 1", "Description for Course 1", "C1");
     c1.AddSubjectCodeByYear(1, cas1.Code);
     c1.AddSubjectCodeByYear(1, ts1.Code);
@@ -305,7 +312,6 @@ public class DisplayDataModelTester : Tester {
     Course c = testDatastore.GetCourse("C1");
 
     RunTest(c.Code == "C1", "Retrieved course should have code 'C1'");
-    // Console.WriteLine(c);
     List<Subject> year1Subjects = c.GetSubjectsForYear(1);
     RunTest(year1Subjects.Count == 2, "Year 1 should have 2 subjects");
     RunTest(year1Subjects[0] == cas1, "First subject in Year 1 should be the CAS1 object");
@@ -315,13 +321,16 @@ public class DisplayDataModelTester : Tester {
     RunTest(testDatastore.GetSubject("CAS3") != null, "Test Datastore should have subject \"CAS3\"");
     testDB.RemoveSubject("CAS3");
     RunTest(testDB.GetSubjectByCode("CAS3") == null, "Test Database should not have subject \"CAS3\" after removal");
-    RunTest(testDatastore.GetSubject("CAS3") == null, "\"CAS3\" should have been removed from the Datastore when deleted from the test DB");
+    RunTest(testDatastore.GetSubject("CAS3") == null, 
+        "\"CAS3\" should have been removed from the Datastore when deleted from the test DB");
 
     //Tests for the CourseConverter
-    CourseConverter cut = new CourseConverter(testDatastore.Subjects); //'cut' -> Class under test!.CreateCourseFromDAO(courseForConversion);
-    CourseDAO courseForConversion = new CourseDAO("Course for Conversion", "Description for Course for Conversion", "CONV");
+    CourseConverter cut = new CourseConverter(testDatastore.Subjects); //'cut' -> Class under test!
+    CourseDAO courseForConversion = 
+        new CourseDAO("Course for Conversion", "Description for Course for Conversion", "CONV");
     courseForConversion.AddSubjectCodeByYear(1, cas1.Code);
-    RunTest(courseForConversion.GetSubjectCodesForYear(1).Contains(cas1.Code), 
+    RunTest(courseForConversion.GetSubjectCodesForYear(1).Contains(cas1.Code),
+
         "CourseDAO, for Conversion, should have CAS1 in Year 1");
     Course converted = cut.CreateCourseFromDAO(courseForConversion);
     List<Subject> subjects = converted.GetSubjectsForYear(1);

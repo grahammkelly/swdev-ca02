@@ -16,12 +16,12 @@
 namespace LMS;
 
 public abstract class Tester {
-  
+
   private static int _overallTestCount = 0;
   private static int _overallTestsFailed = 0;
-  
+
   private static readonly List<Tester> _moduleTesters = new List<Tester>();
-  
+
   protected static void AddModuleTester(Tester tester) {
     _moduleTesters.Add(tester);
   }
@@ -75,7 +75,7 @@ public abstract class Tester {
   }
 
   protected abstract void ExecuteModuleTests();
-  
+
   protected void RunTest(bool passCondition, string testDescription) {
     _moduleTestCount++;
     IncrementModuleTestsFailed(passCondition);

@@ -36,7 +36,7 @@ public abstract class Logger {
     private static Logger? instance;
     private static LogLevel _minLogLevel = LogLevel.Debug;
 
-    public static void InitializeLogger(string logTo = "CONSOLE", LogLevel minLevel = LogLevel.Debug) {        
+    public static void InitializeLogger(string logTo = "CONSOLE", LogLevel minLevel = LogLevel.Debug) {
         _minLogLevel = minLevel;
         if (instance != null) {
             Logger.Warning($"Logger has already been initialized to {instance.GetType()}");
@@ -79,7 +79,7 @@ public abstract class Logger {
     protected Logger() {}
 
     protected abstract void AppendLogEvent(string message);
-    
+
     private void WriteLogEvent(LogLevel level, string message, int initialLineCount) {
         if (level < _minLogLevel) {
             return;
@@ -118,20 +118,24 @@ public abstract class Logger {
     }
 }
 
+//No logs. This logger will ignore all log events and not output anything.
 class NoopLogger : Logger {
     protected override void AppendLogEvent(string message) {
         // Do nothing
     }
 }
 
+//Logs to the Console (STDOUT)
 class ConsoleLogger : Logger {
     protected override void AppendLogEvent(string message) {
         Console.WriteLine(message);
     }
 }
 
+//Logs in memory 
+// 'why, what possible use could this have?' you ask. 
+// - Useful for unit testing, I can check the memory contents afterwards to verify correct behavior.
 class InMemoryLogger : Logger {
-
     private List<string> _logs = new List<string>();
     public List<string> Logs { get => _logs; }
 
@@ -141,6 +145,7 @@ class InMemoryLogger : Logger {
     }
 }
 
+//Persistent logging to a file.
 class FileLogger : Logger {
     private string _logFile;
 
@@ -159,6 +164,8 @@ class FileLogger : Logger {
     }
 }
 
+//Implements my tests. Run these by commenting the `StartUpObject` node in the csproj file and running 
+// `dotnet run -- RunTests.cs` (RunTests has the code to execute the tests).
 public class LoggingTester: Tester {
     public static void PrepareLoggingTests() {
         Tester.AddModuleTester(new LoggingTester());
@@ -175,7 +182,8 @@ public class LoggingTester: Tester {
         int numLogsBefore = memLogger.Logs.Count;
 
         Logger.Log(LogLevel.Info, "Test message");
-        RunTest(memLogger.Logs.Count == numLogsBefore + 1, "Log count increased as log written through the static method");
+        RunTest(memLogger.Logs.Count == numLogsBefore + 1, 
+                "Log count increased as log written through the static method");
         RunTest(memLogger.Logs.LastOrDefault("").Contains("[INFO]"), "Log added was at INFO level");
         RunTest(memLogger.Logs.LastOrDefault("").EndsWith("Test message"), "Log added contains the correct message");
 
@@ -188,5 +196,4 @@ public class LoggingTester: Tester {
         RunTest(memLogger.Logs.Count(log => log.Contains("[WARNING]")) == 1, "1 log event at WARNING level");
         RunTest(memLogger.Logs.Count(logEvent => logEvent.Contains("[ERROR]")) == 2, "2 log events at ERROR level");
     }
-
 }
