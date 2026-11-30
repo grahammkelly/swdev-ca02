@@ -74,12 +74,12 @@ namespace LMS.Data {
 
     [Serializable]
     public abstract class Subject {
-        public string Title { get; protected set; }
-        public long Credits { get; protected set; }
-        public string Description { get; protected set; }
-        public string Lecturer { get; protected set; }
+        public string Title { get; set; }
+        public long Credits { get; set; }
+        public string Description { get; set; }
+        public string Lecturer { get; set; }
         private string _code;
-        public string Code { get => _code; protected set => _code = value.ToUpper(); }
+        public string Code { get => _code; set => _code = value.ToUpper(); }
 
         public Subject(string title, long credits, string description, string lecturer, string code) {
             Title = title;
@@ -87,6 +87,16 @@ namespace LMS.Data {
             Description = description;
             Lecturer = lecturer;
             Code = code;
+        }
+
+        public abstract Subject Clone();
+
+        public virtual void UpdateFrom(Subject other) {
+            Title = other.Title;
+            Credits = other.Credits;
+            Description = other.Description;
+            Lecturer = other.Lecturer;
+            Code = other.Code;
         }
 
         public abstract string GetClassType();
@@ -102,11 +112,26 @@ namespace LMS.Data {
     public class TestedSubject : Subject {
 
         public override string GetClassType() => "TestedSubject";
-        public long ExamDuration { get; protected set; }
+        public long ExamDuration { get; set; }
 
         public TestedSubject(string title, long credits, string description, string lecturer, string code, long examDuration)
             : base(title, credits, description, lecturer, code) {
             ExamDuration = examDuration;
+        }
+
+        public override Subject Clone() {
+            return new TestedSubject(Title, Credits, Description, Lecturer, Code, ExamDuration);
+        }
+
+        public override void UpdateFrom(Subject other) {
+            if (other is not TestedSubject) {
+                throw new InvalidOperationException("Cannot update from a non-TestedSubject instance.");
+            }
+
+            base.UpdateFrom(other);
+            if (other is TestedSubject ts) {
+                ExamDuration = ts.ExamDuration;
+            }
         }
 
         public override string GetSubjectAssessmentLocation() {
@@ -133,6 +158,21 @@ namespace LMS.Data {
 
         public ContinuousAssessmentSubject(string title, long credits, string description, string lecturer, string code) 
                 : base(title, credits, description, lecturer, code) {
+        }
+
+        public override Subject Clone() {
+            return new ContinuousAssessmentSubject(Title, Credits, Description, Lecturer, Code, _assignments);
+        }
+
+        public override void UpdateFrom(Subject other) {
+            if (other is not ContinuousAssessmentSubject) {
+                throw new InvalidOperationException("Cannot update from a non-ContinuousAssessmentSubject instance.");
+            }
+
+            base.UpdateFrom(other);
+            if (other is ContinuousAssessmentSubject cas) {
+                SetAssignments(cas.Assignments);
+            }
         }
 
         public override string ToString() {

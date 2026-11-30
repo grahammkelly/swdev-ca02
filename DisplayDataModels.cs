@@ -179,6 +179,27 @@ public class Course {
     SubjectsByYear = subjectsByYear;
   }
 
+  public Course Clone() {
+    Dictionary<long, List<Subject>> clonedSubjectsByYear = CloneSubjectsByYear(SubjectsByYear);
+    return new Course(Title, Code, Description, clonedSubjectsByYear);
+  }
+
+  private Dictionary<long, List<Subject>> CloneSubjectsByYear(Dictionary<long, List<Subject>> from) {
+    Dictionary<long, List<Subject>> clonedSubjectsByYear = new Dictionary<long, List<Subject>>();
+    foreach (long yr in from.Keys) {
+      clonedSubjectsByYear[yr] = new List<Subject>();
+      from[yr].ForEach(s => clonedSubjectsByYear[yr].Add(s.Clone()));
+    }
+    return clonedSubjectsByYear;
+  }
+
+  public void UpdateFrom(Course other) {
+    Title = other.Title;
+    Code = other.Code;
+    Description = other.Description;
+    SubjectsByYear = CloneSubjectsByYear(other.SubjectsByYear);
+  }
+
   public Course(string title, string code, string description) {
     Title = title;
     Code = code;
