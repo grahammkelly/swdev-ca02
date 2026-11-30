@@ -19,39 +19,48 @@ using Logging;
 
 namespace LMS.UI;
 
+//Main UI class. This defines the generic functionality defined for any UI. Sub-types will define any 'specific'
+// handling that needs to occur and/or any special key or character input applicable to the specific UI.
 public abstract class UI {
     protected static readonly int OPTION_OFFSET_FROM_LASTLINE = 2;
     protected static readonly int ERROR_LINE_OFFSET_FROM_LASTLINE = 4;
 
     protected static readonly string ITEM_PREFIX = "  | ";
 
-
     private static readonly string SPACER = new string(' ', Console.WindowWidth - ITEM_PREFIX.Length);
-
 
     protected int _maxScreenWidth = Console.WindowWidth;
 
-
+    // I attempted to make the displayable window dynamic (detect if less than a specific amount of items and adjust 
+    // the display window to suit), but was too complex for the time I have. Left the vars here though so I can revisit 
+    // if I have the time and inclination.
+    // TODO - (low priority) Implement dynamic display window adjustment based on the number of items to display.
     protected readonly int _firstDisplayLineNum = 2;
     protected readonly int _lastDisplayLineNum = 20;
     protected int DisplayWindowLength  { get => _lastDisplayLineNum - _firstDisplayLineNum + 1; }
+
     protected int CurrentBottomIdx { get => Math.Min(_currentTopIdx + DisplayWindowLength - 1, GetItemsToDisplay().Count); }
     protected string _uiTitle;
     protected string _uiItemType;
 
     private int _currentTopIdx = 0;
     private int _currentLineNum = 0;
+    protected int CurrentLineNum { get => _currentLineNum; }
 
     protected bool _scrollable = false;
 
     private string _uiSpecificOptionsDescription = "";
 
-    protected readonly List<ConsoleKey> AcceptableKeys = new List<ConsoleKey> { ConsoleKey.Escape, ConsoleKey.Enter, 
+    // Defines the key presses that are acceptable for the current UI context. 
+    // By default, every UI allows up/down, Esc and Enter
+    protected readonly List<ConsoleKey> AcceptableKeys = new List<ConsoleKey> { ConsoleKey.Escape, ConsoleKey.Enter,
             ConsoleKey.UpArrow, ConsoleKey.DownArrow };
+    // Defines the character input that is acceptable for the current UI context.
+    // There is no _generic_ character input as each UI context would require different options
     protected readonly List<char> _acceptableChars = new List<char>();
 
-
-    protected UI(string uiItemType, string uiTitle, List<char>? acceptableChars = null, string uiSpecificOptionsDescription = "") {
+    protected UI(string uiItemType, string uiTitle, List<char>? acceptableChars = null,
+            string uiSpecificOptionsDescription = "") {
         _uiItemType = uiItemType;
         _uiTitle = uiTitle;
         _acceptableChars = acceptableChars ?? new List<char>();
@@ -69,8 +78,11 @@ public abstract class UI {
         MarkCurrentSelectedLine();   //First item is currently selectable
 
         ConsoleKeyInfo key = GetUserOption();
-        while (key.Key != ConsoleKey.Escape) {
+        //Main event loop of the UI
+        while (true) {
             HandleMenuSelection(key);
+            if (ExitUI(key)) break;
+
             key = GetUserOption();
         }
         return key.Key == ConsoleKey.Escape;
@@ -80,9 +92,7 @@ public abstract class UI {
         Console.Clear();
 
         DisplayUITitle();
-
         DisplaySelectableItems();
-
         DisplayAvailableOptions();
     }
 
@@ -99,8 +109,9 @@ public abstract class UI {
         Console.SetCursorPosition(0, _firstDisplayLineNum);
 
         int displayItemIdx = _currentTopIdx;
-        for (; displayItemIdx < GetItemsToDisplay().Count && Console.CursorTop <= _lastDisplayLineNum; displayItemIdx++) {
-                    Logger.Trace($"UI: Current index {displayItemIdx} of {GetItemsToDisplay().Count}. Line: {Console.CursorTop}.  Max displayable line: {_lastDisplayLineNum}. First display line: {_firstDisplayLineNum}.");
+        for (; displayItemIdx < GetItemsToDisplay().Count && 
+                Console.CursorTop <= _lastDisplayLineNum; displayItemIdx++) {
+            Logger.Trace($"UI: Current index {displayItemIdx} of {GetItemsToDisplay().Count}. Line: {Console.CursorTop}.  Max displayable line: {_lastDisplayLineNum}. First display line: {_firstDisplayLineNum}.");
             ClearLineNum(Console.CursorTop, ITEM_PREFIX.Length);
             Console.WriteLine($"{ITEM_PREFIX}{TrimToLength(GetItemsToDisplay()[displayItemIdx])}");
         }
@@ -110,15 +121,14 @@ public abstract class UI {
         return Console.CursorTop;
     }
 
+    // Calculates the index of the currently selected item. Explicitly named instead of using the logic throughout to 
+    // improve readability and maintainability.
     protected int CalculateSelectedItemIdx() {
         return _currentLineNum - _firstDisplayLineNum + _currentTopIdx;
     }
 
-    // private int GetCurrentlySelectedIdx() {
-    //     return _currentTopIdx + (_currentLineNum - _firstDisplayLineNum);
-    // }
-
-    // The displayable (selectable) items to display
+    // The displayable (selectable) items to display. This is specific to the UI context (menu itmes, Courses, 
+    // Subjects, fields, etc.)
     protected abstract List<string> GetItemsToDisplay();
 
     // Displays the options available to the user
@@ -128,11 +138,10 @@ public abstract class UI {
 
         Console.SetCursorPosition(0, _lastDisplayLineNum + OPTION_OFFSET_FROM_LASTLINE);
         Console.WriteLine($"++ {(_uiSpecificOptionsDescription.Length > 0 ? $"{_uiSpecificOptionsDescription}, " : "")} Up/Down to navigate, Enter to select, and Escape to quit ++");
-
         Console.SetCursorPosition(currentColumn, currentLine);  //Reset cursor position to original location
     }
 
-    // Get the user's menu selection
+    // Get the user's key press
     private ConsoleKeyInfo GetUserOption() {
         ConsoleKeyInfo key = Console.ReadKey(true);
         Logger.Trace($"UI: Detected key press: {key.Key} ({key.KeyChar})");
@@ -147,15 +156,19 @@ public abstract class UI {
         return key;
     }
 
+    // Determines if the current UI should exit based on the key pressed.
+    // By default, the UI will exit only if the Escape key is pressed but some UIs allow 'space' to also exit
     protected virtual bool ExitUI(ConsoleKeyInfo keyPressed) {
         return keyPressed.Key == ConsoleKey.Escape;
     }
 
     protected virtual bool ShouldSkipLine(int lineIdx) {
-        Logger.Trace("UI: Default ShouldSkipLine - always false");
+        Logger.Trace("UI: Default ShouldSkipLine - never skips");
         return false;
     }
 
+    // Determines if the given key is acceptable for the current UI context.
+    // Each UI can define what characters it will handle
     private bool IsAcceptableOption(ConsoleKeyInfo key) {
         return (IsAcceptableGeneralOption(key.Key) ||
                 IsAcceptableUISpecificOption(key));
@@ -163,16 +176,23 @@ public abstract class UI {
 
     private bool IsAcceptableGeneralOption(ConsoleKey key) => AcceptableKeys.Contains(key);
 
+    // Defaults to checking if the key character is in the list of acceptable characters for the current UI context, 
+    // but we'll allow the subtypes to define how they want to define what is acceptable or not.
     protected virtual bool IsAcceptableUISpecificOption(ConsoleKeyInfo key) => _acceptableChars.Contains(key.KeyChar);
-    
-    //Virtual in case I want to completely override this functionality (eg. don't allow Escape, etc.)
-    protected virtual void HandleMenuSelection(ConsoleKeyInfo keyPressed) {
+
+    //Handles the generic key presses (up/down, Enter and Esc, allowed for _every_ UI). Defers to sub-type specific
+    // specififc handling for any other detected key presses, to allow sub-types to add their own behavior.
+    protected void HandleMenuSelection(ConsoleKeyInfo keyPressed) {
         ClearSelection();
         ClearError();
         switch (keyPressed.Key) {
             case ConsoleKey.UpArrow:
                 Logger.Trace($"UI: Up arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
-                //Handle the up arrow
+
+                //Handle the up arrow.
+                // If we're mnomt at the top of the UIO's display, move the selecvtion up 1
+                // Otherwise, if we're on the top line of the UI's display window and there are undisplayed items above, 
+                // scroll the entire displayed data and select the new top item displayed
                 if (_currentLineNum == _firstDisplayLineNum) { //On the top displayable line
                     if (OnFirstSelectableItem()) { //Cannot go up any further
                         Logger.Trace("UI: Already at the top of the list.");
@@ -185,6 +205,10 @@ public abstract class UI {
                     _currentLineNum--;
                 }
 
+                // Some lines are 'unselectable' and should be skipped. For example, headers of sections (like the
+                //  year number on modules in a course, etc.).
+                // These _always_ occur inside the items list (i.e. at least the second line of the items, and at most 
+                // the second last), so no need to worry about this pushing the selection out of bounds.
                 if (ShouldSkipLine(CalculateSelectedItemIdx())) {
                     HandleMenuSelection(keyPressed);    //Go up again!
                 }
@@ -192,7 +216,11 @@ public abstract class UI {
                 break;
             case ConsoleKey.DownArrow:
                 Logger.Trace($"UI: Down arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
-                // Handle down arrow key
+
+                //Handle down arrow key
+                // If we're not at the bottom of the list or displayed items, move the selection down 1 item
+                // Oterwise, if we're at the bottom of the displayed window and there are undisplayed items below, 
+                // scroll the entire displayed data and select the new bottom item displayed
                 if (_currentLineNum == _lastDisplayLineNum) { //On the bottom displayable line
                     if (OnLastSelectableItem()) { //Cannot go down any further
                         Logger.Trace("UI: Already at the bottom of the list.");
@@ -207,6 +235,7 @@ public abstract class UI {
                     Logger.Trace("UI: On the last selectable item."); //Different error to the scrollable one so I can detect it visually
                 }
 
+                // Again, skip any 'unselectable' lines. 
                 if (ShouldSkipLine(CalculateSelectedItemIdx())) {
                     HandleMenuSelection(keyPressed);    //Go down again!
                 }
@@ -215,9 +244,14 @@ public abstract class UI {
             case ConsoleKey.Enter:
                 Logger.Trace($"UI: Enter key. Currently selected item: {CalculateSelectedItemIdx()} - {GetItemsToDisplay()[CalculateSelectedItemIdx()]}");
                 // Handle enter key
-                PerformSelectAction(CalculateSelectedItemIdx());
-                Console.CursorVisible = false;  //Make sure the cursor is invisible again
-                DisplayUIScreen();
+                if (AllowedToSelect(CalculateSelectedItemIdx())) {
+                    Logger.Trace($"UI: Performing Select action in index {CalculateSelectedItemIdx()} (allowed to select!)");
+                    PerformSelectAction(CalculateSelectedItemIdx());
+                    Console.CursorVisible = false;  //Make sure the cursor is invisible again
+                    DisplayUIScreen();
+                } else {
+                    Logger.Debug($"UI: Not allowed to edit line index {CalculateSelectedItemIdx()}");
+                }
                 break;
             case ConsoleKey.Escape:
                 Logger.Trace("UI: Escape key");
@@ -225,6 +259,9 @@ public abstract class UI {
                 break;
             default:
                 Logger.Debug($"UI: Detected keypress {keyPressed.Key}");
+
+                //Now handle any key press that is not a 'generic' key (special for the UI type). For example, 'space'
+                // is allowed for editing the Details of Courses and Subjects but not alloowed for other UI types.
                 if (IsAcceptableUISpecificOption(keyPressed)) {
                     HandleUISpecificOption(keyPressed, CalculateSelectedItemIdx());
                 } else {
@@ -235,8 +272,17 @@ public abstract class UI {
         MarkCurrentSelectedLine();
     }
 
+    // Defines whether the 'select' action is allowed for the curent item. By default it is, but some UIs will have 
+    // lines that are non-selectable.
+    protected virtual bool AllowedToSelect(int selectedIdx) {
+        return true; // By default, all items are allowed to be selected
+    }
+
+    //Performs whatever is appropriate when 'Enter' is pressed (in some cases edits, in others opens a new UI, etc.)
+    // This is always specific to the UI sub-type
     protected abstract void PerformSelectAction(int selectedIdx);
 
+    //Explicit method names instead of using the logic throughout the UI code for clarity and maintainability
     private bool OnFirstSelectableItem()  => CalculateSelectedItemIdx() == 0;
     private bool OnLastSelectableItem() => CalculateSelectedItemIdx() == GetItemsToDisplay().Count - 1;
 
@@ -245,9 +291,13 @@ public abstract class UI {
         if (_acceptableChars.Count > 0) {
             WriteError($"Acceptable menu option detected, but no action specified for that menu option (selected index: {selectedIdx})");
             Logger.Error($"UI: Acceptable menu option detected, but no action specified for that menu option (selected index: {selectedIdx})");
-        }   
+        }
+
     }
 
+    //
+    //Screen and string helpers used throughout the UI and its derived classes
+    //
 
     private void MarkCurrentSelectedLine() {
         Logger.Trace($"UI: Marking current selected line: {_currentLineNum} (selected item index: {CalculateSelectedItemIdx()} [{GetItemsToDisplay()[CalculateSelectedItemIdx()]}])");
@@ -299,7 +349,8 @@ public class TestUI : UI {
     private readonly List<string> _items = new List<string>();
     private readonly List<int> _skipLines = new List<int>();
 
-    public TestUI(int numElements = -1) 
+    public TestUI(int numElements = -1)
+
             : base("test options", "Test UI") {
         numElements = numElements == -1 ? DisplayWindowLength+5 : numElements;
         int skipCount = 1;

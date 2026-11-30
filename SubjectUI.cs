@@ -25,20 +25,25 @@ public class SubjectSelectionUI :UI {
 
     private DataStore _ds;
 
-    public SubjectSelectionUI() : 
-            base("Subjects", "Select a Subject", new List<char> { 'E', 'C', 'D' }, 
+    public SubjectSelectionUI() :
+            base("Subjects", "Select a Subject", new List<char> { 'E', 'C', 'D' },
                     "'E' - New Exam based Subject, 'C' - New Continuous Assessment based Subject, 'D' - Delete selected Subject") {
         Logger.Info("SubjectSelectionUI: Subject Selection UI initialising");
+
         _ds = DataFactory.GetDatastore();
         foreach (string code in _ds.Subjects.Keys) {
             AddSubjectToLists(_ds.Subjects[code]);
         }
         Logger.Debug($"SubjectSelectionUI: Subject Selection UI initialised for {_subjectLines.Count} subjects");
-    }    
+    }
 
     private void AddSubjectToLists(Subject subject) {
-        _subjectLines.Add($"{subject.Code, -10} - {TrimToLength(subject.Title, Console.WindowWidth - 15)}");
+        _subjectLines.Add(GetDisplayLine(subject));
         _subjects.Add(subject);
+    }
+
+    private string GetDisplayLine(Subject subject) {
+        return $"{subject.Code, -10} - {TrimToLength(subject.Title, Console.WindowWidth - 15)}";
     }
 
     private void RemoveSubjectFromLists(int selectedIdx) {
@@ -53,20 +58,33 @@ public class SubjectSelectionUI :UI {
         Logger.Debug($"SubjectSelectionUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
         switch (keyPressed.KeyChar) {
             case 'E':
-                // Create a new Course and allow the user to edit it's details
-                Logger.Debug("Adding new subject");
-                TestedSubject newSubject = new TestedSubject("", 0, "", "", "", 0);
-                bool escPressed = (new TestedSubjectDetailsUI(newSubject).Display());
+                // Create a new TestedSubject and allow the user to edit it's details
+                Logger.Debug("SubjectSelectionUI: Adding new TestedSubject");
+
+                TestedSubject newTestedSubject = new TestedSubject("", 0, "", "", "", 0);
+                bool escPressed = (new TestedSubjectDetailsUI(newTestedSubject).Display());
                 if (!escPressed) {
-                    _ds.AddUpdateSubject(newSubject);
+                    _ds.AddUpdateSubject(newTestedSubject);
                     _ds.Save();
-                    AddSubjectToLists(newSubject);
+                    AddSubjectToLists(newTestedSubject);
+                }
+                break;
+            case 'C':
+                //Create a new ContinuousAssessmentSubject and allow the user to edit it's details
+                Logger.Debug("SubjectSelectionUI: Adding new ContinuousAssessmentSubject");
+
+                ContinuousAssessmentSubject newCASubject = new ContinuousAssessmentSubject("", 0, "", "", "");
+                escPressed = (new ContinuousAssessmentSubjectDetailsUI(newCASubject).Display());
+                if (!escPressed) {
+                    _ds.AddUpdateSubject(newCASubject);
+                    _ds.Save();
+                    AddSubjectToLists(newCASubject);
                 }
                 break;
             case 'D':
                 // Delete the currently selected course
                 Logger.Info($"SubjectSelectionUI: Deleting subject with code: {_subjects[selectedIdx].Code}");
-                
+
                 //Danger - Not asking for confirmation here!!!!!
                 RemoveSubjectFromLists(selectedIdx);
                 _ds.RemoveSubject(_subjects[selectedIdx].Code);
@@ -76,7 +94,7 @@ public class SubjectSelectionUI :UI {
 
                 break;
             default:
-                
+
                 break;
         }
     }
@@ -93,32 +111,50 @@ public class SubjectSelectionUI :UI {
         Logger.Trace($"SubjectSelectionUI: Esc pressed: {escPressed} - Subject new state: {s}");
 
         if (!escPressed) {
-            AddSubjectToLists(_ds.Subjects[_subjects[selectedIdx].Code]);
+            _subjectLines[selectedIdx] = GetDisplayLine(_subjects[selectedIdx]);
             _ds.Save();
         }
     }
-
 }
 
-public abstract class SubjectDetailsUI : UI {
+public abstract class SubjectDetailsUI<T> : UI where T : Subject {
     protected List<string> _displayLines = new List<string>();
-    private Subject _subject;
+    private T _originalSubject;
+    protected T _subject;
 
-    public SubjectDetailsUI(Subject subject, List<char>? acceptableChars = null) : base("Subject Details", "Edit the details of the subject", acceptableChars) {
-        _subject = subject;
+    protected int _fieldEditStartPos = 0;
 
-        _displayLines.Add($"Code: {_subject.Code}");
-        _displayLines.Add($"Title: {_subject.Title}");
-        _displayLines.Add($"Description: {_subject.Description}");
-        _displayLines.Add($"Credits: {_subject.Credits}");
-        _displayLines.Add($"Lecturer: {_subject.Lecturer}");
-        
+    private bool _isNewSubject;
+
+    public SubjectDetailsUI(T subject, bool isNewSubject, List<char>? acceptableChars = null) : base("Subject Details", "Edit the details of the subject", acceptableChars) {
+        _originalSubject = subject;
+        _subject = (T)subject.Clone();
+        _isNewSubject = isNewSubject;
+
+        _displayLines.Add(GetDisplayLine("Code", _subject.Code));
+        _displayLines.Add(GetDisplayLine("Title", _subject.Title));
+        _displayLines.Add(GetDisplayLine("Description", _subject.Description));
+        _displayLines.Add(GetDisplayLine("Credits", _subject.Credits));
+        _displayLines.Add(GetDisplayLine("Lecturer", _subject.Lecturer));
+
+        //Need to ensure the ':' is aligned on all displayed lines!
+        _fieldEditStartPos = _displayLines[0].IndexOf(':') + 2 + ITEM_PREFIX.Length;
+
         AddSubjectTypeSpecificLines(subject, _displayLines);
     }
 
+    protected override bool IsAcceptableUISpecificOption(ConsoleKeyInfo key) {
+        return base.IsAcceptableUISpecificOption(key) || key.Key == ConsoleKey.Spacebar;
+    }
+
+    protected string GetDisplayLine(string fieldName, Object contents) {
+        return $"{fieldName.PadRight(12)} : {contents.ToString()}";
+    }
+
+
     protected override List<string> GetItemsToDisplay() => _displayLines;
 
-    protected abstract void AddSubjectTypeSpecificLines(Subject subject, List<string> lines);
+    protected abstract void AddSubjectTypeSpecificLines(T subject, List<string> lines);
 
      protected override void DisplayAvailableOptions() {
         int currentLine = Console.CursorTop;
@@ -130,66 +166,131 @@ public abstract class SubjectDetailsUI : UI {
         Console.SetCursorPosition(currentColumn, currentLine);  //Reset cursor position to original location
     }
 
-    protected override void PerformSelectAction(int selectedIdx) {
-        Logger.Trace($"Editing subject line {selectedIdx} - {_subject.GetClassType()}");
-        switch (selectedIdx) {
-            case 0:
-                // Code line selected
-                break;
-            case 1:
-                // Title line selected
-                break;
-            case 2:
-                // Description line selected
-                break;
-            case 3:
-                // Credits line selected
-                break;
-            case 4:
-                // Lecturer line selected
-                break;
+    protected override void HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+        Logger.Debug($"SubjectDetailsUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+        switch (keyPressed.KeyChar) {
             default:
-                PerformSubjectTypeSpecificSelectAction(selectedIdx);
+                if (keyPressed.Key == ConsoleKey.Spacebar) {
+                    Logger.Debug($"SubjectDetailsUI: Save the subject details - {_subject.ToString()}");
+                    _originalSubject.UpdateFrom(_subject);
+                } else {
+                    HandleTypeSpecificOption(keyPressed, selectedIdx);
+                }
                 break;
         }
     }
 
-    protected abstract void PerformSubjectTypeSpecificSelectAction(int selectedIdx);
-}
-
-public class TestedSubjectDetailsUI : SubjectDetailsUI {
-    private TestedSubject _subject;
-
-    public TestedSubjectDetailsUI(TestedSubject subject) : base(subject) {
-        _subject = subject;
+    protected virtual void HandleTypeSpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+        Logger.Debug($"SubjectDetailsUI: Handling SubjectType specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+        // Default implementation does nothing
     }
 
-    protected override void AddSubjectTypeSpecificLines(Subject subject, List<string> lines) {
+     protected override void PerformSelectAction(int selectedIdx) {
+        Logger.Trace($"SubjectDetailsUI: Editing subject line {selectedIdx} - {_subject.GetClassType()}");
+        ClearLineNum(CurrentLineNum, _fieldEditStartPos);
+        Console.SetCursorPosition(_fieldEditStartPos, CurrentLineNum);
+        string newContents = GetNewFieldContents();
+        if ("" != newContents) {
+            switch (selectedIdx) {
+                case 0:
+                    _subject.Code = newContents;
+                    _displayLines[0] = GetDisplayLine("Code", _subject.Code);
+                    // Code line selected
+                    break;
+                case 1:
+                    // Title line selected
+                    _subject.Title = newContents;
+                    _displayLines[1] = GetDisplayLine("Title", _subject.Title);
+                    break;
+                case 2:
+                    _subject.Description = newContents;
+                    _displayLines[2] = GetDisplayLine("Description", _subject.Description);
+                    // Description line selected
+                    break;
+                case 3:
+                    // Credits line selected
+                    try {
+                        _subject.Credits = long.Parse(newContents);
+                        _displayLines[3] = GetDisplayLine("Credits", _subject.Credits);
+                    } catch (FormatException) {
+                        WriteError("Invalid number format for Credits.");
+                    }
+                    break;
+                case 4:
+                    // Lecturer line selected
+                    _subject.Lecturer = newContents;
+                    _displayLines[4] = GetDisplayLine("Lecturer", _subject.Lecturer);
+                    break;
+                default:
+                    PerformSubjectTypeSpecificSelectAction(selectedIdx, newContents);
+                    break;
+            }
+            Logger.Debug($"SubjectDetailsUI: Finished editing line {selectedIdx} - Subject is now [{_subject}]");
+        } else {
+            Logger.Debug($"Empty field contents for line {selectedIdx}. Subject unchanged [{_subject}]");
+        }
+    }
+
+    private string GetNewFieldContents() {
+        Console.CursorVisible = true;
+        string input = Console.ReadLine() ?? "";
+        Console.CursorVisible = false;
+        return input;
+    }
+
+    //If it's an existing Subject we cannot select the 'code' line. Otherwise, check if there are type sopecific restrictions
+    protected override bool AllowedToSelect(int selectedIdx) {
+        if (selectedIdx == 0) {
+            return _isNewSubject;
+        }
+        return AllowedToSelectForType(selectedIdx);
+
+    }
+
+    protected virtual bool AllowedToSelectForType(int selectedIdx) => true;
+
+    protected virtual void PerformSubjectTypeSpecificSelectAction(int selectedIdx, string newContents) {
+        // Default implementation does nothing
+    }
+
+    protected override bool ExitUI(ConsoleKeyInfo keyPressed) {
+        return keyPressed.Key == ConsoleKey.Escape || keyPressed.Key == ConsoleKey.Spacebar;
+    }
+}
+
+public class TestedSubjectDetailsUI : SubjectDetailsUI<TestedSubject> {
+    public TestedSubjectDetailsUI(TestedSubject subject, bool isNewSubject = false) : base(subject, isNewSubject) {}
+
+    protected override void AddSubjectTypeSpecificLines(TestedSubject subject, List<string> lines) {
         TestedSubject testedSubject = (TestedSubject)subject;
         lines.Add($"Exam duration: {testedSubject.ExamDuration}");
     }
 
-    protected override void PerformSubjectTypeSpecificSelectAction(int selectedIdx) {
+    protected override void PerformSubjectTypeSpecificSelectAction(int selectedIdx, string newContents) {
         switch (selectedIdx) {
             case 5: //Exam duration
+                try {
+                    _subject.ExamDuration = long.Parse(newContents);
+                    _displayLines[5] = GetDisplayLine("Exam duration", _subject.ExamDuration);
+                } catch (FormatException) {
+                    WriteError("Invalid number format for Exam Duration.");
+                }
                 break;
             default:
                 //nselectable line! Should never have gotten here!
-                Logger.Error("Unselectable line selected - Check how!");
+                Logger.Error("TestSubjectDetailsUI: Unselectable line selected - Check how!");
                 break;
         }
     }
 
 }
 
-public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI {
-    private ContinuousAssessmentSubject _subject;
+public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousAssessmentSubject> {
 
     private int skipLine = -1;
 
-    public ContinuousAssessmentSubjectDetailsUI(ContinuousAssessmentSubject subject) : base(subject, new List<char>() {'A', 'R'}) {
-        _subject = subject;
-    }
+    public ContinuousAssessmentSubjectDetailsUI(ContinuousAssessmentSubject subject, bool isNewSubject = false) :
+            base(subject, isNewSubject, new List<char>() {'A', 'R'}) {}
 
    protected override void DisplayAvailableOptions() {
         int currentLine = Console.CursorTop;
@@ -201,19 +302,30 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI {
         Console.SetCursorPosition(currentColumn, currentLine);  //Reset cursor position to original location
     }
 
-    protected override void AddSubjectTypeSpecificLines(Subject subject, List<string> lines) {
-        ContinuousAssessmentSubject s = (ContinuousAssessmentSubject)subject;
+    protected override void AddSubjectTypeSpecificLines(ContinuousAssessmentSubject subject, List<string> lines) {
         skipLine = lines.Count;
         lines.Add("Assignments:");
-        s.Assignments.ForEach(a => lines.Add($"    {a.Title, -30} (Weight: {a.Weight})"));
-    }   
+        subject.Assignments.ForEach(a => lines.Add($"    {a.Title, -30} (Weight: {a.Weight})"));
+    }
 
     protected override bool ShouldSkipLine(int selectedIdx) {
         Logger.Trace($"ContinuousAssessmentSubjectDetailsUI: Skip check for line {selectedIdx} - {selectedIdx == skipLine}");
         return selectedIdx == skipLine;
     }
 
-    protected override void PerformSubjectTypeSpecificSelectAction(int selectedIdx) {
-        //Edit the selected Assignment line
-    }
+    protected override bool AllowedToSelectForType(int selectedIdx) => selectedIdx <= skipLine;
+
+    protected override void HandleTypeSpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+        Logger.Debug($"ContinuousAssessmentSubjectDetailsUI: Handling SubjectType specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+        switch (keyPressed.KeyChar) {
+           case 'A':
+                // Add an assignment to the CA subject
+                break;
+            case 'R':
+                // Remove an assignment from the CA subject
+                break;
+            default:
+                break;
+        }
+   }
 }
