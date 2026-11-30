@@ -40,6 +40,7 @@ public abstract class Logger {
         _minLogLevel = minLevel;
         if (instance != null) {
             Logger.Warning($"Logger has already been initialized to {instance.GetType()}");
+            return; // Prevent re-initialization
         }
 
         switch (logTo.ToUpper()) {
@@ -56,7 +57,7 @@ public abstract class Logger {
                 instance = new FileLogger(logTo);
                 break;
         }
-        Logger.Debug($"[{instance}] initialized");
+        Logger.Debug($"[{instance.GetType()}] initialized");
     }
 
     public static void Log(LogLevel level, string message) {
@@ -70,7 +71,7 @@ public abstract class Logger {
     public static Logger GetLogger() {
         if (instance == null) {
             instance = new ConsoleLogger();
-            Logger.Info($"Logger was not initialized. Defaulting to [{instance}]");
+            Logger.Info($"Logger was not initialized. Defaulting to [{instance.GetType()}]");
         }
         return instance;
     }
