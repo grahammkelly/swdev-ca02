@@ -28,12 +28,12 @@ public class CourseSelectionUI : UI {
     public CourseSelectionUI() : 
             base("Course", "Select a Course", new List<char> { 'A', '2', '3' }, 
                     "'N' - New Course, 'D' - Delete selected Course") {
-        Logger.Info("Course Selection UI initialising");
+        Logger.Info("CourseSelectionUI: Course Selection UI initialising");
         _ds = DataFactory.GetDatastore();
         foreach (string courseCode in _ds.Courses.Keys) {
             AddCourseToLists(_ds.Courses[courseCode]);
         }
-        Logger.Debug($"Course Selection UI initialised for {_courseLines.Count} courses");
+        Logger.Debug($"CourseSelectionUI: Course Selection UI initialised for {_courseLines.Count} courses");
     }
     
 
@@ -51,10 +51,11 @@ public class CourseSelectionUI : UI {
 
     // Handles menu selection. Returns a bool as to whether the course list wss changed or not (whether to reload it!)
     protected override void HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+        Logger.Debug($"CourseSelectionUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
         switch (keyPressed.KeyChar) {
             case 'N':
                 // Create a new Course and allow the user to edit it's details
-                Logger.Debug("Adding new course");
+                Logger.Debug("CourseSelectionUI: Adding new course");
                 Course newCourse = new Course("", "", "");
                 bool escPressed = (new CourseDetailsUI(newCourse).Display());
                 if (!escPressed) {
@@ -65,7 +66,7 @@ public class CourseSelectionUI : UI {
                 break;
             case 'D':
                 // Delete the currently selected course
-                Logger.Info($"Deleting course with code: {_courseCodes[selectedIdx]}");
+                Logger.Info($"CourseSelectionUI: Deleting course with code: {_courseCodes[selectedIdx]}");
                 
                 //Danger - Not asking for confirmation here!!!!!
                 RemoveCourseFromLists(selectedIdx);
@@ -82,7 +83,12 @@ public class CourseSelectionUI : UI {
     }
 
     protected override void PerformSelectAction(int selectedIdx) {
-        bool escPressed = new CourseDetailsUI(_ds.Courses[_courseCodes[selectedIdx]]).Display();
+        bool escPressed = false;
+        Course c = _ds.Courses[_courseCodes[selectedIdx]];
+        Logger.Trace($"CourseSelectionUI: Opening Course details UI for course {c}");
+        escPressed = new CourseDetailsUI(c).Display();
+        Logger.Trace($"CourseSelectionUI: Course details UI escPressed={escPressed} - Course state now: {c}");
+
         if (!escPressed) {
             AddCourseToLists(_ds.Courses[_courseCodes[selectedIdx]]);
             _ds.Save();
@@ -114,11 +120,12 @@ public class CourseDetailsUI : UI {
     private string SubjectLine(Subject subject) => $"    {subject.Code} - {subject.Title}";
 
     protected override bool ShouldSkipLine(int lineIdx) {
-        Logger.Trace($"CourseDetialsUI Skip check for line {lineIdx} - {_skipIndexes.Contains(lineIdx)} [SkipLines: {string.Join(",", _skipIndexes)} ]");
+        Logger.Trace($"CourseDetailsUI: Skip check for line {lineIdx} - {_skipIndexes.Contains(lineIdx)} [SkipLines: {string.Join(",", _skipIndexes)} ]");
         return _skipIndexes.Contains(lineIdx);
     }
 
     protected override void HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+        Logger.Debug($"CourseDetailsUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
         switch (keyPressed.KeyChar) {
             case 'A':
                 // Add a subject to the course

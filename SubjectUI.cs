@@ -28,12 +28,12 @@ public class SubjectSelectionUI :UI {
     public SubjectSelectionUI() : 
             base("Subjects", "Select a Subject", new List<char> { 'E', 'C', 'D' }, 
                     "'E' - New Exam based Subject, 'C' - New Continuous Assessment based Subject, 'D' - Delete selected Subject") {
-        Logger.Info("Subject Selection UI initialising");
+        Logger.Info("SubjectSelectionUI: Subject Selection UI initialising");
         _ds = DataFactory.GetDatastore();
         foreach (string code in _ds.Subjects.Keys) {
             AddSubjectToLists(_ds.Subjects[code]);
         }
-        Logger.Debug($"Subject Selection UI initialised for {_subjectLines.Count} subjects");
+        Logger.Debug($"SubjectSelectionUI: Subject Selection UI initialised for {_subjectLines.Count} subjects");
     }    
 
     private void AddSubjectToLists(Subject subject) {
@@ -50,6 +50,7 @@ public class SubjectSelectionUI :UI {
 
    // Handles menu selection. Returns a bool as to whether the course list wss changed or not (whether to reload it!)
     protected override void HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+        Logger.Debug($"SubjectSelectionUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
         switch (keyPressed.KeyChar) {
             case 'E':
                 // Create a new Course and allow the user to edit it's details
@@ -64,7 +65,7 @@ public class SubjectSelectionUI :UI {
                 break;
             case 'D':
                 // Delete the currently selected course
-                Logger.Info($"Deleting subject with code: {_subjects[selectedIdx].Code}");
+                Logger.Info($"SubjectSelectionUI: Deleting subject with code: {_subjects[selectedIdx].Code}");
                 
                 //Danger - Not asking for confirmation here!!!!!
                 RemoveSubjectFromLists(selectedIdx);
@@ -82,11 +83,15 @@ public class SubjectSelectionUI :UI {
 
     protected override void PerformSelectAction(int selectedIdx) {
         bool escPressed = false;
+        Subject s = _subjects[selectedIdx];
+        Logger.Trace($"SubjectSelectionUI: Selected subject: {s}");
         if (_subjects[selectedIdx] is TestedSubject) {
-            escPressed = (new TestedSubjectDetailsUI((TestedSubject)_subjects[selectedIdx]).Display());
+            escPressed = (new TestedSubjectDetailsUI((TestedSubject)s).Display());
         }  else if (_subjects[selectedIdx] is ContinuousAssessmentSubject) {
-            escPressed = (new ContinuousAssessmentSubjectDetailsUI((ContinuousAssessmentSubject)_subjects[selectedIdx]).Display());
+            escPressed = (new ContinuousAssessmentSubjectDetailsUI((ContinuousAssessmentSubject)s).Display());
         }
+        Logger.Trace($"SubjectSelectionUI: Esc pressed: {escPressed} - Subject new state: {s}");
+
         if (!escPressed) {
             AddSubjectToLists(_ds.Subjects[_subjects[selectedIdx].Code]);
             _ds.Save();
@@ -204,7 +209,7 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI {
     }   
 
     protected override bool ShouldSkipLine(int selectedIdx) {
-        Logger.Trace($"ContinuousAssessmentSubjectDetailsUI Skip check for line {selectedIdx} - {selectedIdx == skipLine}");
+        Logger.Trace($"ContinuousAssessmentSubjectDetailsUI: Skip check for line {selectedIdx} - {selectedIdx == skipLine}");
         return selectedIdx == skipLine;
     }
 

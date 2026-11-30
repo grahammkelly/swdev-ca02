@@ -23,7 +23,7 @@ public abstract class UI {
     protected static readonly int OPTION_OFFSET_FROM_LASTLINE = 2;
     protected static readonly int ERROR_LINE_OFFSET_FROM_LASTLINE = 4;
 
-    private static readonly string ITEM_PREFIX = "  | ";
+    protected static readonly string ITEM_PREFIX = "  | ";
 
 
     private static readonly string SPACER = new string(' ', Console.WindowWidth - ITEM_PREFIX.Length);
@@ -100,13 +100,13 @@ public abstract class UI {
 
         int displayItemIdx = _currentTopIdx;
         for (; displayItemIdx < GetItemsToDisplay().Count && Console.CursorTop <= _lastDisplayLineNum; displayItemIdx++) {
-                    Logger.Trace($"Current index {displayItemIdx} of {GetItemsToDisplay().Count}. Line: {Console.CursorTop}.  Max displayable line: {_lastDisplayLineNum}. First display line: {_firstDisplayLineNum}.");
+                    Logger.Trace($"UI: Current index {displayItemIdx} of {GetItemsToDisplay().Count}. Line: {Console.CursorTop}.  Max displayable line: {_lastDisplayLineNum}. First display line: {_firstDisplayLineNum}.");
             ClearLineNum(Console.CursorTop, ITEM_PREFIX.Length);
             Console.WriteLine($"{ITEM_PREFIX}{TrimToLength(GetItemsToDisplay()[displayItemIdx])}");
         }
         displayItemIdx --; // Reduce by 1 so it represents the last actually displayed item's index
         _scrollable = displayItemIdx < GetItemsToDisplay().Count;
-        Logger.Debug($"Displayed items {_currentTopIdx} to {displayItemIdx} ({displayItemIdx - _currentTopIdx + 1} lines) of {GetItemsToDisplay().Count} (Scrollable? {(_scrollable ? "Yes" : "No")})");
+        Logger.Debug($"UI: Displayed items {_currentTopIdx} to {displayItemIdx} ({displayItemIdx - _currentTopIdx + 1} lines) of {GetItemsToDisplay().Count} (Scrollable? {(_scrollable ? "Yes" : "No")})");
         return Console.CursorTop;
     }
 
@@ -135,20 +135,24 @@ public abstract class UI {
     // Get the user's menu selection
     private ConsoleKeyInfo GetUserOption() {
         ConsoleKeyInfo key = Console.ReadKey(true);
-        Logger.Trace($"Detected key press: {key.Key} ({key.KeyChar})");
-        if (key.Key != ConsoleKey.Escape) {            
+        Logger.Trace($"UI: Detected key press: {key.Key} ({key.KeyChar})");
+        if (!ExitUI(key)) {
             while (!IsAcceptableOption(key)) {
                 WriteError("Invalid key pressed. Please try again.");
                 key = Console.ReadKey(true);
                 ClearError();
-                Logger.Trace($"Detected key press: {key.Key} ({key.KeyChar})");
+                Logger.Trace($"UI: Detected key press: {key.Key} ({key.KeyChar})");
             }
         }
         return key;
     }
 
+    protected virtual bool ExitUI(ConsoleKeyInfo keyPressed) {
+        return keyPressed.Key == ConsoleKey.Escape;
+    }
+
     protected virtual bool ShouldSkipLine(int lineIdx) {
-        Logger.Trace("Default ShouldSkipLine - always false");
+        Logger.Trace("UI: Default ShouldSkipLine - always false");
         return false;
     }
 
@@ -167,11 +171,11 @@ public abstract class UI {
         ClearError();
         switch (keyPressed.Key) {
             case ConsoleKey.UpArrow:
-                Logger.Trace($"Up arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
+                Logger.Trace($"UI: Up arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
                 //Handle the up arrow
                 if (_currentLineNum == _firstDisplayLineNum) { //On the top displayable line
                     if (OnFirstSelectableItem()) { //Cannot go up any further
-                        Logger.Trace("Already at the top of the list.");
+                        Logger.Trace("UI: Already at the top of the list.");
                         MarkCurrentSelectedLine();
                         return;
                     }
@@ -187,11 +191,11 @@ public abstract class UI {
 
                 break;
             case ConsoleKey.DownArrow:
-                Logger.Trace($"Down arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
+                Logger.Trace($"UI: Down arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
                 // Handle down arrow key
                 if (_currentLineNum == _lastDisplayLineNum) { //On the bottom displayable line
                     if (OnLastSelectableItem()) { //Cannot go down any further
-                        Logger.Trace("Already at the bottom of the list.");
+                        Logger.Trace("UI: Already at the bottom of the list.");
                         MarkCurrentSelectedLine();
                         return;
                     }
@@ -200,7 +204,7 @@ public abstract class UI {
                 } else if (!OnLastSelectableItem()) {
                     _currentLineNum++;
                 } else {
-                    Logger.Trace("On the last selectable item."); //Different error to the scrollable one so I can detect it visually
+                    Logger.Trace("UI: On the last selectable item."); //Different error to the scrollable one so I can detect it visually
                 }
 
                 if (ShouldSkipLine(CalculateSelectedItemIdx())) {
@@ -209,21 +213,22 @@ public abstract class UI {
 
                 break;
             case ConsoleKey.Enter:
-                Logger.Trace($"Enter key. Currently selected item: {CalculateSelectedItemIdx()} - {GetItemsToDisplay()[CalculateSelectedItemIdx()]}");
+                Logger.Trace($"UI: Enter key. Currently selected item: {CalculateSelectedItemIdx()} - {GetItemsToDisplay()[CalculateSelectedItemIdx()]}");
                 // Handle enter key
                 PerformSelectAction(CalculateSelectedItemIdx());
                 Console.CursorVisible = false;  //Make sure the cursor is invisible again
                 DisplayUIScreen();
                 break;
             case ConsoleKey.Escape:
-                Logger.Trace("Escape key");
+                Logger.Trace("UI: Escape key");
                 // Handle escape key
                 break;
             default:
+                Logger.Debug($"UI: Detected keypress {keyPressed.Key}");
                 if (IsAcceptableUISpecificOption(keyPressed)) {
                     HandleUISpecificOption(keyPressed, CalculateSelectedItemIdx());
                 } else {
-                    Logger.Warning($"Unhandled key: {keyPressed}");
+                    Logger.Warning($"UI: Unhandled key: {keyPressed.Key}");
                 }
                 break;
         }
@@ -239,13 +244,13 @@ public abstract class UI {
         // Default implementation does nothing
         if (_acceptableChars.Count > 0) {
             WriteError($"Acceptable menu option detected, but no action specified for that menu option (selected index: {selectedIdx})");
-            Logger.Error($"Acceptable menu option detected, but no action specified for that menu option (selected index: {selectedIdx})");
+            Logger.Error($"UI: Acceptable menu option detected, but no action specified for that menu option (selected index: {selectedIdx})");
         }   
     }
 
 
     private void MarkCurrentSelectedLine() {
-        Logger.Trace($"Marking current selected line: {_currentLineNum} (selected item index: {CalculateSelectedItemIdx()} [{GetItemsToDisplay()[CalculateSelectedItemIdx()]}])");
+        Logger.Trace($"UI: Marking current selected line: {_currentLineNum} (selected item index: {CalculateSelectedItemIdx()} [{GetItemsToDisplay()[CalculateSelectedItemIdx()]}])");
 
         Console.SetCursorPosition(0, _currentLineNum);
         Console.Write(">");
@@ -253,14 +258,15 @@ public abstract class UI {
     }
 
     private void ClearSelection() {
-        Logger.Trace($"Clearing selection for line {_currentLineNum} (index {CalculateSelectedItemIdx()})");
+        Logger.Trace($"UI: Clearing selection for line {_currentLineNum} (index {CalculateSelectedItemIdx()})");
 
         Console.SetCursorPosition(0, _currentLineNum);
         Console.Write(" ");
         Console.SetCursorPosition(0, GetErrorLineNum()+1);
     }
 
-    private void ClearLineNum(int lineNum, int fromColumn = 0) {
+    protected void ClearLineNum(int lineNum, int fromColumn = 0) {
+        Logger.Trace($"Clearing from character {fromColumn} on line {lineNum}");
         int currentLine = Console.CursorTop;
         int currentColumn = Console.CursorLeft;
 
@@ -270,9 +276,9 @@ public abstract class UI {
         Console.SetCursorPosition(currentColumn, currentLine);  //Reset cursor position to original location
     }
 
-    private void ClearError() => ClearLineNum(GetErrorLineNum());
+    protected void ClearError() => ClearLineNum(GetErrorLineNum());
 
-    private void WriteError(string message) {
+    protected void WriteError(string message) {
         int currentLine = Console.CursorTop;
         int currentColumn = Console.CursorLeft;
 
@@ -310,12 +316,12 @@ public class TestUI : UI {
     protected override List<string> GetItemsToDisplay() => _items;
 
     protected override void HandleUISpecificOption(ConsoleKeyInfo key, int selectedIdx) {
-        Logger.Trace($"Key {key.KeyChar} (or {key.Key}) pressed on selected index {selectedIdx}");
+        Logger.Debug($"TestUI: Handling UI Specific keypress {key.KeyChar} on index {selectedIdx}");
         // Handle the menu selection here
     }
 
     protected override void PerformSelectAction(int selectedIdx) {
-        Logger.Trace($"Selected item at index {selectedIdx} - [{GetItemsToDisplay()[selectedIdx]}]");
+        Logger.Trace($"TestUI: Selected item at index {selectedIdx} - [{GetItemsToDisplay()[selectedIdx]}]");
     }
 
     protected override bool ShouldSkipLine(int lineIdx) {
@@ -326,13 +332,13 @@ public class TestUI : UI {
 public class LmsUI : UI {
     private static readonly List<string> _items = new List<string>() {"Courses", "Subjects"};
     public LmsUI() : base("LMS options", "LMS Main menu") {
-        Logger.Info("Main menu selection UI");
+        Logger.Info("LmsUI: Main menu selection UI");
     }
 
     protected override List<string> GetItemsToDisplay() => _items;
 
     protected override void PerformSelectAction(int selectedIdx) {
-        Logger.Trace($"Selected item at index {selectedIdx} - [{GetItemsToDisplay()[selectedIdx]}]");
+        Logger.Trace($"LmsUI: Selected item at index {selectedIdx} - [{GetItemsToDisplay()[selectedIdx]}]");
 
         //Options are hard coded so always index means specific option!
         switch (selectedIdx) {
@@ -344,7 +350,7 @@ public class LmsUI : UI {
                 new SubjectSelectionUI().Display();
                 break;
             default:
-                Logger.Warning($"Unhandled selection index: {selectedIdx}");
+                Logger.Warning($"LmsUI: Unhandled selection index: {selectedIdx}");
                 break;
         }
     }
