@@ -23,7 +23,7 @@ namespace LMS.UI;
 // handling that needs to occur and/or any special key or character input applicable to the specific UI.
 public abstract class UI {
     protected static readonly int OPTION_OFFSET_FROM_LASTLINE = 2;
-    protected static readonly int ERROR_LINE_OFFSET_FROM_LASTLINE = 4;
+    protected static readonly int ERROR_LINE_OFFSET_FROM_LASTLINE = OPTION_OFFSET_FROM_LASTLINE + 2;
 
     protected static readonly string ITEM_PREFIX = "  | ";
 
