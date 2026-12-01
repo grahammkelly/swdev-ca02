@@ -111,12 +111,24 @@ public abstract class UI {
         int displayItemIdx = _currentTopIdx;
         for (; displayItemIdx < GetItemsToDisplay().Count && 
                 Console.CursorTop <= _lastDisplayLineNum; displayItemIdx++) {
-            Logger.Trace($"UI: Current index {displayItemIdx} of {GetItemsToDisplay().Count}. Line: {Console.CursorTop}.  Max displayable line: {_lastDisplayLineNum}. First display line: {_firstDisplayLineNum}.");
             ClearLineNum(Console.CursorTop, ITEM_PREFIX.Length);
             Console.WriteLine($"{ITEM_PREFIX}{TrimToLength(GetItemsToDisplay()[displayItemIdx])}");
         }
         displayItemIdx --; // Reduce by 1 so it represents the last actually displayed item's index
         _scrollable = displayItemIdx < GetItemsToDisplay().Count;
+
+        //We're allowing removal of items, this handles if the l;ast line is deleted
+        Logger.Trace($"UI: Current line number before adjustment: {_currentLineNum}, CursorTop: {Console.CursorTop}, ShouldSkipLine: {ShouldSkipLine(_currentLineNum)}");
+        while (_currentLineNum >= Console.CursorTop || ShouldSkipLine(CalculateSelectedItemIdx())) {
+            _currentLineNum--;
+            Logger.Trace($"UI: Current line number after adjustment: {_currentLineNum}, CursorTop: {Console.CursorTop}, ShouldSkipLine: {ShouldSkipLine(_currentLineNum)}");
+        }
+        Logger.Trace($"UI: Current selected line is {_currentLineNum}");
+
+        // Write 2 blank lines to make sure lines cleared 
+        Console.WriteLine(SPACER);
+        Console.WriteLine(SPACER);
+
         Logger.Debug($"UI: Displayed items {_currentTopIdx} to {displayItemIdx} ({displayItemIdx - _currentTopIdx + 1} lines) of {GetItemsToDisplay().Count} (Scrollable? {(_scrollable ? "Yes" : "No")})");
         return Console.CursorTop;
     }
@@ -162,10 +174,8 @@ public abstract class UI {
         return keyPressed.Key == ConsoleKey.Escape;
     }
 
-    protected virtual bool ShouldSkipLine(int lineIdx) {
-        Logger.Trace("UI: Default ShouldSkipLine - never skips");
-        return false;
-    }
+    //Default is NOT to skip any lines
+    protected virtual bool ShouldSkipLine(int lineIdx) => false;
 
     // Determines if the given key is acceptable for the current UI context.
     // Each UI can define what characters it will handle
@@ -263,7 +273,10 @@ public abstract class UI {
                 //Now handle any key press that is not a 'generic' key (special for the UI type). For example, 'space'
                 // is allowed for editing the Details of Courses and Subjects but not alloowed for other UI types.
                 if (IsAcceptableUISpecificOption(keyPressed)) {
-                    HandleUISpecificOption(keyPressed, CalculateSelectedItemIdx());
+                    if (HandleUISpecificOption(keyPressed, CalculateSelectedItemIdx())) {
+                        Logger.Debug("Changes made, refreshing the display");
+                        DisplaySelectableItems();  // Refresh the UI if the option was handled and changes were made
+                    }
                 } else {
                     Logger.Warning($"UI: Unhandled key: {keyPressed.Key}");
                 }
@@ -286,13 +299,13 @@ public abstract class UI {
     private bool OnFirstSelectableItem()  => CalculateSelectedItemIdx() == 0;
     private bool OnLastSelectableItem() => CalculateSelectedItemIdx() == GetItemsToDisplay().Count - 1;
 
-    protected virtual void HandleUISpecificOption(ConsoleKeyInfo keyChar, int selectedIdx) {
+    protected virtual bool HandleUISpecificOption(ConsoleKeyInfo keyChar, int selectedIdx) {
         // Default implementation does nothing
         if (_acceptableChars.Count > 0) {
             WriteError($"Acceptable menu option detected, but no action specified for that menu option (selected index: {selectedIdx})");
             Logger.Error($"UI: Acceptable menu option detected, but no action specified for that menu option (selected index: {selectedIdx})");
         }
-
+        return false;
     }
 
     //
@@ -300,23 +313,20 @@ public abstract class UI {
     //
 
     private void MarkCurrentSelectedLine() {
-        Logger.Trace($"UI: Marking current selected line: {_currentLineNum} (selected item index: {CalculateSelectedItemIdx()} [{GetItemsToDisplay()[CalculateSelectedItemIdx()]}])");
-
         Console.SetCursorPosition(0, _currentLineNum);
         Console.Write(">");
         Console.SetCursorPosition(0, GetErrorLineNum()+1);
     }
 
     private void ClearSelection() {
-        Logger.Trace($"UI: Clearing selection for line {_currentLineNum} (index {CalculateSelectedItemIdx()})");
-
         Console.SetCursorPosition(0, _currentLineNum);
         Console.Write(" ");
         Console.SetCursorPosition(0, GetErrorLineNum()+1);
     }
 
+    protected void ClearCurrentLine() => ClearLineNum(Console.CursorTop);
+
     protected void ClearLineNum(int lineNum, int fromColumn = 0) {
-        Logger.Trace($"Clearing from character {fromColumn} on line {lineNum}");
         int currentLine = Console.CursorTop;
         int currentColumn = Console.CursorLeft;
 
@@ -366,18 +376,17 @@ public class TestUI : UI {
 
     protected override List<string> GetItemsToDisplay() => _items;
 
-    protected override void HandleUISpecificOption(ConsoleKeyInfo key, int selectedIdx) {
+    protected override bool HandleUISpecificOption(ConsoleKeyInfo key, int selectedIdx) {
         Logger.Debug($"TestUI: Handling UI Specific keypress {key.KeyChar} on index {selectedIdx}");
         // Handle the menu selection here
+        return false;
     }
 
     protected override void PerformSelectAction(int selectedIdx) {
         Logger.Trace($"TestUI: Selected item at index {selectedIdx} - [{GetItemsToDisplay()[selectedIdx]}]");
     }
 
-    protected override bool ShouldSkipLine(int lineIdx) {
-        return _skipLines.Contains(lineIdx);
-    }
+    protected override bool ShouldSkipLine(int lineIdx) => _skipLines.Contains(lineIdx);
 }
 
 public class LmsUI : UI {

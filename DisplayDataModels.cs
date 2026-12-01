@@ -57,18 +57,18 @@ public class DataStore : ChangeNotificationReceiver {
   }
 
   public void Save() {
-    Logger.Debug($"Datastore Saving - \n Courses: ${_courses}\nSubjects: {_subjects}");
+    Logger.Debug($"DataStore: Saving - \n Courses: ${_courses}\nSubjects: {_subjects}");
     _db.Save();
   }
 
   public void CoursesChanged() {
-    Logger.Debug("Courses changed notification received.");
+    Logger.Debug("DataStore: Courses changed notification received.");
     //Just reload all courses. Crude but effective
     LoadCourseData();
   }
 
   public void SubjectsChanged() {
-    Logger.Debug("Subjects changed notification received.");
+    Logger.Debug("DataStore: Subjects changed notification received.");
     //Just reload all Subjects. Again, crude but effective
     LoadSubjectData();
   }
@@ -92,17 +92,17 @@ public class DataStore : ChangeNotificationReceiver {
   }
 
   public Course AddUpdateCourse(Course course) {
-    Logger.Info($"Adding/updating course {course.Code}");
+    Logger.Info($"DataStore: Adding/updating course {course.Code}");
     _db.AddUpdateCourse(_courseConverter.CreateCourseDAOFromCourse(course));
     _courses[course.Code] = course;
     return course;
   }
 
   public void RemoveCourse(string courseCode) {
-    Logger.Debug($"Remove request for Course {courseCode}");
+    Logger.Debug($"DataStore: Remove request for Course {courseCode}");
     if (_courses.ContainsKey(courseCode)) {
       _db.RemoveCourse(courseCode);
-      Logger.Info($"Course {courseCode} removed from DB and local cache.");
+      Logger.Info($"DataStore: Course {courseCode} removed from DB and local cache.");
     }
   }
 
@@ -111,17 +111,17 @@ public class DataStore : ChangeNotificationReceiver {
   }
 
   public Subject AddUpdateSubject(Subject subject) {
-    Logger.Debug($"Adding/updating subject {subject.Code}");
+    Logger.Debug($"DataStore: Adding/updating subject {subject.Code}");
     _subjects[subject.Code] = subject;
     _db.AddUpdateSubject(subject);
     return subject;
   }
 
   public void RemoveSubject(string subjectCode) {
-    Logger.Debug($"Remove request for Subject {subjectCode}");
+    Logger.Debug($"DataStore: Remove request for Subject {subjectCode}");
     if (_subjects.ContainsKey(subjectCode)) {
       _db.RemoveSubject(subjectCode);
-      Logger.Info($"Subject {subjectCode} removed from DB and local cache.");
+      Logger.Info($"DataStore: Subject {subjectCode} removed from DB and local cache.");
     }
   }
 }
@@ -141,7 +141,7 @@ public class CourseConverter {
       List<Subject> subjects = PopulateSubjectsForYear(c.SubjectCodesByYear[yr]);
       subjectsByYear.Add(yr, subjects);
     }
-    return new Course(c.Title, c.Code, c.Description, subjectsByYear);
+    return new Course(c, subjectsByYear);
   }
 
   public CourseDAO CreateCourseDAOFromCourse(Course course) {
@@ -170,58 +170,66 @@ public class CourseConverter {
 //Display model for the courses. Main difference is that it dereferences the subject codes to actual Subject objects 
 // for easier display and manipulation.
 public class Course {
-  public string Title { get; set; }
-  public string Code { get; set; }
-  public string Description { get; set; }
+  private CourseDAO _dao;
+  public CourseDAO DAO { get => _dao; }
+  public string Title { get => _dao.Title; set => _dao.Title = value; }
+  public string Code { get => _dao.Code; set => _dao.Code = value; }
+  public string Description { get => _dao.Description; set => _dao.Description = value; }
   public Dictionary<long, List<Subject>> SubjectsByYear = new Dictionary<long, List<Subject>>();
 
-
-  public Course(string title, string code, string description) {
-    Title = title;
-    Code = code;
-    Description = description;
+  public Course() {
+    _dao = new CourseDAO("", "", "");
   }
 
-  public Course(string title, string code, string description, Dictionary<long, List<Subject>> subjectsByYear) :
-        this(title, code, description){
+  public Course(CourseDAO dao) {
+    _dao = dao;
+  }
+
+  public Course(CourseDAO dao, Dictionary<long, List<Subject>> subjectsByYear) :
+        this(dao) {
     SubjectsByYear = subjectsByYear;
   }
 
   public Course Clone() {
-    Dictionary<long, List<Subject>> clonedSubjectsByYear = CloneSubjectsByYear(SubjectsByYear);
-    return new Course(Title, Code, Description, clonedSubjectsByYear);
+    Dictionary<long, List<Subject>> clonedSubjectsByYear = CloneSubjectsByYear(SubjectsByYear, (s => s.Clone()));
+    Dictionary<long, List<string>> clonedSubjectCodesByYear = CloneSubjectsByYear(SubjectsByYear, (s => s.Code));
+    return new Course(new CourseDAO(_dao.Title, _dao.Description, _dao.Code, clonedSubjectCodesByYear), clonedSubjectsByYear);
   }
 
-  private Dictionary<long, List<Subject>> CloneSubjectsByYear(Dictionary<long, List<Subject>> from) {
-    Dictionary<long, List<Subject>> clonedSubjectsByYear = new Dictionary<long, List<Subject>>();
+  private Dictionary<long, List<T>> CloneSubjectsByYear<T>(Dictionary<long, List<Subject>> from, Func<Subject, T> extractFunc) {
+    Dictionary<long, List<T>> clonedSubjectsByYear = new Dictionary<long, List<T>>();
     foreach (long yr in from.Keys) {
-      clonedSubjectsByYear[yr] = new List<Subject>();
-      from[yr].ForEach(s => clonedSubjectsByYear[yr].Add(s.Clone()));
+      clonedSubjectsByYear[yr] = new List<T>();
+      from[yr].ForEach(s => clonedSubjectsByYear[yr].Add(extractFunc(s)));
     }
     return clonedSubjectsByYear;
   }
 
   public void UpdateFrom(Course other) {
-    Title = other.Title;
-    Code = other.Code;
-    Description = other.Description;
-    SubjectsByYear = CloneSubjectsByYear(other.SubjectsByYear);
+    _dao = new CourseDAO(other.Title, other.Description, other.Code, CloneSubjectsByYear(other.SubjectsByYear, s => s.Code));
+    SubjectsByYear = CloneSubjectsByYear(other.SubjectsByYear, s=> s.Clone());
   }
 
   public void AddSubjectByYear(long year, Subject? s) {
     if (s == null) {  //Fast fail if null passed in!
-      Logger.Warning($"Attempted to add null subject to course {Code} for year {year}");
+      Logger.Warning($"Course: Attempted to add null subject to course {Code} for year {year}");
       return;
     }
 
     if (!SubjectsByYear.ContainsKey(year)) {
       SubjectsByYear[year] = new List<Subject>();
+      _dao.SubjectCodesByYear[year] = new List<string>();
     }
     SubjectsByYear[year].Add(s);
+    _dao.SubjectCodesByYear[year].Add(s.Code);
+  }
+
+  public void RemoveSubjectFromYear(long year, Subject s) {
+    RemoveSubjectFromYear(year, s.Code);
   }
 
   public void RemoveSubjectFromYear(long year, string subjectCode) {
-    Logger.Info($"Attempting to remove subject {subjectCode} from course {Code} for year {year}: Subject years [{String.Join(", ", SubjectsByYear.Keys)}]. Year {year}: {(SubjectsByYear.ContainsKey(year) ? string.Join(", ", SubjectsByYear[year].Select(s=> s.Code)) : "-None-")}");
+    Logger.Info($"Course: Attempting to remove subject {subjectCode} from course {Code} for year {year}: Subject years [{String.Join(", ", SubjectsByYear.Keys)}]. Year {year}: {(SubjectsByYear.ContainsKey(year) ? string.Join(", ", SubjectsByYear[year].Select(s=> s.Code)) : "-None-")}");
 
     //Check the course has the year, AND that the subject code is a subject for the specific year
     if (! SubjectsByYear.ContainsKey(year)) {
@@ -232,12 +240,15 @@ public class Course {
       throw new NotFoundException($"Course {Code}: Subject {subjectCode} is not studied in year {year}");
     }
     //OK, the year exists, and the subject is one for that year. Remove it
-    SubjectsByYear[year].Remove(s);
+    SubjectsByYear[year].Remove(s);    
 
     //Check if the subject list for that year is now empty and remove the year if so.
     if (SubjectsByYear[year].Count == 0) {
       SubjectsByYear.Remove(year);
     }
+
+    _dao.RemoveSubjectFromYear(year, subjectCode);
+    Logger.Debug($"Course: After removal of subject for {year} from subject {subjectCode}, course has Subject years [{String.Join(", ", SubjectsByYear.Keys)}]. Year {year} subjects: [{(SubjectsByYear.ContainsKey(year)? string.Join(", ", SubjectsByYear[year].Select(s => s.Code)) : "-None-")}]");
   }
 
   public List<Subject> GetSubjectsForYear(long year) {

@@ -26,7 +26,7 @@ public class SubjectSelectionUI :UI {
     private DataStore _ds;
 
     public SubjectSelectionUI() :
-            base("Subjects", "Select a Subject", new List<char> { 'E', 'C', 'D' },
+            base("Subjects", "Select a Subject", new List<char> { 'E', 'e', 'C', 'c', 'D', 'd' },
                     "'E' - New Exam based Subject, 'C' - New Continuous Assessment based Subject, 'D' - Delete selected Subject") {
         Logger.Info("SubjectSelectionUI: Subject Selection UI initialising");
 
@@ -54,7 +54,7 @@ public class SubjectSelectionUI :UI {
     protected override List<string> GetItemsToDisplay() => _subjectLines;
 
    // Handles menu selection. Returns a bool as to whether the course list wss changed or not (whether to reload it!)
-    protected override void HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+    protected override bool HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
         Logger.Debug($"SubjectSelectionUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
         switch (keyPressed.KeyChar) {
             case 'E':
@@ -97,6 +97,7 @@ public class SubjectSelectionUI :UI {
 
                 break;
         }
+        return false;
     }
 
     protected override void PerformSelectAction(int selectedIdx) {
@@ -166,7 +167,7 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
         Console.SetCursorPosition(currentColumn, currentLine);  //Reset cursor position to original location
     }
 
-    protected override void HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+    protected override bool HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
         Logger.Debug($"SubjectDetailsUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
         switch (keyPressed.KeyChar) {
             default:
@@ -178,6 +179,7 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
                 }
                 break;
         }
+        return false;
     }
 
     protected virtual void HandleTypeSpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
@@ -227,7 +229,7 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
             }
             Logger.Debug($"SubjectDetailsUI: Finished editing line {selectedIdx} - Subject is now [{_subject}]");
         } else {
-            Logger.Debug($"Empty field contents for line {selectedIdx}. Subject unchanged [{_subject}]");
+            Logger.Debug($"SubjectDetailsUI: Empty field contents for line {selectedIdx}. Subject unchanged [{_subject}]");
         }
     }
 
@@ -290,7 +292,7 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
     private int skipLine = -1;
 
     public ContinuousAssessmentSubjectDetailsUI(ContinuousAssessmentSubject subject, bool isNewSubject = false) :
-            base(subject, isNewSubject, new List<char>() {'A', 'R'}) {}
+            base(subject, isNewSubject, new List<char>() { 'A', 'a', 'R', 'r' }) {}
 
    protected override void DisplayAvailableOptions() {
         int currentLine = Console.CursorTop;
@@ -308,20 +310,19 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
         subject.Assignments.ForEach(a => lines.Add($"    {a.Title, -30} (Weight: {a.Weight})"));
     }
 
-    protected override bool ShouldSkipLine(int selectedIdx) {
-        Logger.Trace($"ContinuousAssessmentSubjectDetailsUI: Skip check for line {selectedIdx} - {selectedIdx == skipLine}");
-        return selectedIdx == skipLine;
-    }
+    protected override bool ShouldSkipLine(int selectedIdx)  => selectedIdx == skipLine;
 
     protected override bool AllowedToSelectForType(int selectedIdx) => selectedIdx <= skipLine;
 
     protected override void HandleTypeSpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
         Logger.Debug($"ContinuousAssessmentSubjectDetailsUI: Handling SubjectType specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
         switch (keyPressed.KeyChar) {
-           case 'A':
+           case 'A':   //Fall thru to handle lowercase 'a' as well
+           case 'a':
                 // Add an assignment to the CA subject
                 break;
-            case 'R':
+            case 'R':   //Fall thru to handle lowercase 'r' as well
+            case 'r':
                 // Remove an assignment from the CA subject
                 break;
             default:

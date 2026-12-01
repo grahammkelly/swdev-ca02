@@ -118,14 +118,14 @@ internal class FileBackedInMemoryDatabase : Database {
     }
 
     private void LoadDataFromFile() {
-        Logger.Debug("Loading data from filesystem");
+        Logger.Debug("FileBackedInMemoryDatabase: Loading data from filesystem");
 
         SubjectDataHandler.LoadSubjectsFromFile().ForEach(subject => _subjects[subject.Code] = subject);
         CourseDataHandler.LoadCoursesFromFile().ForEach(course => _courses[course.Code] = course);
     }
 
     public override void Save() {
-        Logger.Debug("Saving to filesystem");
+        Logger.Debug("FileBackedInMemoryDatabase: Saving to filesystem");
         int coursesSaved = CourseDataHandler.SaveCoursesToFile(_courses.Values.ToList());
         int subjectsSaved = SubjectDataHandler.SaveSubjectsToFile(_subjects.Values.ToList());
     }
@@ -184,7 +184,7 @@ internal class FileBackedInMemoryDatabase : Database {
                 BackupIfExists(dataFilePathAndPrefix);
             }
             File.WriteAllLines(targetFileName, lines);
-            Logger.Info($"Stored {lines.Count} {dataType} to file: {targetFileName}");
+            Logger.Info($"DataHandlerHelpers: Stored {lines.Count} {dataType} to file: {targetFileName}");
             return lines.Count;
         }
 
@@ -193,7 +193,7 @@ internal class FileBackedInMemoryDatabase : Database {
             string backupFileName = $"{dataFilePathAndPrefix}_{DateTime.UtcNow:yyyyMMddTHHmmss.ffff}.bkp";
             if (File.Exists(targetFileName)) {
                 File.Move(targetFileName, backupFileName);
-                Logger.Info($"Backed up existing `{targetFileName}` to `{backupFileName}`");
+                Logger.Info($"DataHandlerHelpers: Backed up existing `{targetFileName}` to `{backupFileName}`");
             }
         }
     }
@@ -214,8 +214,8 @@ internal class FileBackedInMemoryDatabase : Database {
             //Prepare a list of lines to write out
             List<string> lines = ConvertSubjectsToWritabelLines(subjects);
 
-            Logger.Debug($"Saving Subjects:");
-            lines.ForEach(l => Logger.Debug($"\t{l}"));
+            Logger.Debug($"SubjectDataHandler: Saving Subjects");
+            lines.ForEach(l => Logger.Trace($"SubjectDataHandler: \t{l}"));
 
             return DataHandlerHelpers.SaveToFile(SUBJECT_FILE, "subjects", lines);
         }
@@ -240,11 +240,11 @@ internal class FileBackedInMemoryDatabase : Database {
                 lines.ForEach(line => {
                     Subject s = ExtractSubjectFromLine(line);   //Interim variable purely so I can log it!
                     subjects.Add(s);
-                    Logger.Debug($"Loaded {s.GetClassType()} {s.Code} to memory");
+                    Logger.Debug($"SubjectDataHandler: Loaded {s.GetClassType()} {s.Code} to memory");
                 });
 
             }
-            Logger.Info($"Loaded {subjects.Count} subjects from `{GetSubjectFile()}` - {string.Join(", ", subjects.Select(s => s.Code)) }");
+            Logger.Info($"SubjectDataHandler: Loaded {subjects.Count} subjects from `{GetSubjectFile()}` - {string.Join(", ", subjects.Select(s => s.Code)) }");
             return subjects;
         }
 
@@ -289,8 +289,8 @@ internal class FileBackedInMemoryDatabase : Database {
         public static int SaveCoursesToFile(List<CourseDAO> courses) {
             //Prepare a list of the lines to write out
             List<string> lines = courses.Select(course => System.Text.Json.JsonSerializer.Serialize(course)).ToList();
-            Logger.Debug($"Saving Courses:");
-            lines.ForEach(l => Logger.Debug($"\t{l}"));
+            Logger.Debug($"SubjectDataHandler: Saving Courses");
+            lines.ForEach(l => Logger.Trace($"SubjectDataHandler: \t{l}"));
 
             return DataHandlerHelpers.SaveToFile(COURSE_FILE, "courses", lines);
         }
@@ -301,7 +301,7 @@ internal class FileBackedInMemoryDatabase : Database {
                 List<string> lines = File.ReadAllLines(GetCourseFile()).ToList();
                 courses = CreateCourseDAOForEachLine(lines);
             }
-            Logger.Info($"Loaded {courses.Count} courses from `{GetCourseFile()}` - {string.Join(", ", courses.Select(c => c.Code)) }");
+            Logger.Info($"SubjectDataHandler: Loaded {courses.Count} courses from `{GetCourseFile()}` - {string.Join(", ", courses.Select(c => c.Code)) }");
             return courses;
         }
 
@@ -418,24 +418,23 @@ public class DatabaseTester : Tester {
 
         //Check the weight was applied correctly
         RunTest(string.Join(", ", prog101.Assignments.Select(a => $"{a.Weight}")) == "25, 75",
-            "Assignments should have weight of 25/75");
+                "Assignments should have weight of 25/75");
 
         db.AddUpdateSubject(law101);
-        RunTest(changeNotification.SubjectWasChanged(),
-
-        "Notification should have been received for adding a subject LAW101");
+        RunTest(changeNotification.SubjectWasChanged(), 
+                "Notification should have been received for adding a subject LAW101");
         RunTest(!changeNotification.CourseWasChanged(),
                 "Course notification should not have been received for adding a subject LAW101");
         RunTest(db.GetSubjects().Count == 1, "Only one subject should be stored in the DB");
         RunTest(db.GetSubjectByCode(law101.Code) != null, "Subject LAW101 now exists");
         RunTest(db.GetSubjectByCode(law101.Code) is TestedSubject,
-            "Subject LAW101, stored to the DB, has the correct type");
+                "Subject LAW101, stored to the DB, has the correct type");
 
         db.AddUpdateSubject(prog101);
         RunTest(db.GetSubjects().Count == 2, "Should now be 2 subjects on the DB");
         RunTest(db.GetSubjectByCode(prog101.Code) != null, "PROG101 should now exist");
         RunTest(db.GetSubjectByCode(prog101.Code) is ContinuousAssessmentSubject,
-            "Subject PROG101, stored to the DB, has the correct type");
+                "Subject PROG101, stored to the DB, has the correct type");
 
         //Reset these so we can check for notifications again
         changeNotification.Reset();
@@ -447,7 +446,8 @@ public class DatabaseTester : Tester {
         RunTest(db.GetSubjects().Count == 2, "Should now be 2 subjects on the DB after deletion");
         RunTest(db.GetSubjectByCode(toBeDeleted.Code) == null,
                 "Subject DELETE should no longer exist in the DB after deletion");
-        RunTest(changeNotification.SubjectWasChanged(), "Subject notification should have been received for the subject deletion");
+        RunTest(changeNotification.SubjectWasChanged(), 
+                "Subject notification should have been received for the subject deletion");
         RunTest(!changeNotification.CourseWasChanged(),
                 "Course notification should not have been received for the subject deletion");
 
@@ -460,17 +460,17 @@ public class DatabaseTester : Tester {
         RunTest(subjCodeFromCourse != null, "Subject from the DB is not null");
         RunTest(subjFromCourse == prog101, "Subject from the code is the one expected");
         RunTest(subjFromCourse is ContinuousAssessmentSubject,
-            "Subject added to the course has the correct type");
+                "Subject added to the course has the correct type");
 
         //Next line shows as a potential 'Dereference of a possibly null reference' and
         // 'Converting null literal or possible null value to non-nullable type', however we have already checked
         // that subjFromCourse is not null in a previous test
         RunTest(((ContinuousAssessmentSubject)subjFromCourse).Assignments.Count == prog101.Assignments.Count,
-            "Subject added to the course has the correct number of assignments?");
+                "Subject added to the course has the correct number of assignments?");
 
         //Added all these as I had a lot of trouble with serialization of the derived types
         RunTest(subjFromCourse == db.GetSubjectByCode("PROG101"),
-            "Subject added to the course should be the same as that on the database");
+                "Subject added to the course should be the same as that on the database");
 
         Subject? subjFromDB = db.GetSubjectByCode("PROG101");
         RunTest(subjFromDB != null, "Subject retrieved from DB should not be null");

@@ -20,15 +20,16 @@ namespace LMS.Data {
     [Serializable]
     public class CourseDAO {
         private string _code;
-        public string Title { get; private set; }
+        public string Title { get; set; }
         private Dictionary<long, List<string>> _subjectCodesByYear = new Dictionary<long, List<string>>();
 
         public Dictionary<long, List<string>> SubjectCodesByYear {
             get => _subjectCodesByYear.ToDictionary(entry => entry.Key, entry => entry.Value.AsReadOnly().ToList());
+            set => _subjectCodesByYear = value;
         }
 
-        public string Description { get; private set; }
-        public string Code { get => _code; private set => _code = value.ToUpper(); }
+        public string Description { get; set; }
+        public string Code { get => _code; set => _code = value.ToUpper(); }
 
         public CourseDAO(string title, string description, string code) {
             Title = title;
@@ -55,6 +56,14 @@ namespace LMS.Data {
 
             if (_subjectCodesByYear[year].Contains(subjectCode)) return;
             _subjectCodesByYear[year].Add(subjectCode);
+        }
+
+        public void RemoveSubjectFromYear(long year, string subjectCode) {
+            if (!_subjectCodesByYear.ContainsKey(year)) return;
+            _subjectCodesByYear[year].Remove(subjectCode);
+            if (_subjectCodesByYear[year].Count == 0) {
+                _subjectCodesByYear.Remove(year);
+            }
         }
 
         public List<string> GetSubjectCodesForYear(long year) {

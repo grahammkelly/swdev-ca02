@@ -42,9 +42,9 @@ public class LectureManagementSystem {
             //Run the UI for the LMS
             new LmsUI().Display();
         } catch (Exception ex) {
-            Logger.Error($"An error occurred: {ex.Message}");
+            Logger.Error($"LectureManagementSystem: An error occurred: {ex.Message}");
         } finally {
-            Logger.Info("Saving data to file system");
+            Logger.Info("LectureManagementSystem: Saving data to file system");
             db.Save();
             Console.CursorVisible = true;
         }
@@ -69,8 +69,11 @@ public class LectureManagementSystem {
 
     public void prepopulateCourses(DataStore ds) {
         if (ds.GetCourse("COMPSCI-L8") == null) {
-            Course bscCompSci = new Course("BSc (Hons) Computer Science", "COMPSCI-L8",
-                    "Level 8, Bachelor of Science in Computer Science");
+            CourseDAO dao1 = 
+                    new CourseDAO("BSc (Hons) Computer Science", "Level 8, Bachelor of Science in Computer Science", 
+                            "COMPSCI-L8");
+            Course bscCompSci = new Course(dao1);
+
             bscCompSci.AddSubjectByYear(1, ds.GetSubject("PROG001"));
             bscCompSci.AddSubjectByYear(1, ds.GetSubject("PROC001"));
             bscCompSci.AddSubjectByYear(2, ds.GetSubject("PROG002"));
@@ -79,31 +82,38 @@ public class LectureManagementSystem {
             bscCompSci.AddSubjectByYear(3, ds.GetSubject("ALGO01"));
             bscCompSci.AddSubjectByYear(3, ds.GetSubject("MATH01"));
             bscCompSci.AddSubjectByYear(4, ds.GetSubject("FINAL001"));
+
             ds.AddUpdateCourse(bscCompSci);            
-            Logger.Info($"Created course - {bscCompSci}");
+            Logger.Info($"LectureManagementSystem: Created course - {bscCompSci}");
         }
 
         if (ds.GetCourse("COMPSCI-L7") == null) {
-            Course degCompSci = new Course("Degree in Computer Science", "COMPSCI-L7",
-                    "Level 7, Degree in Computer Science");
+            CourseDAO dao2 = 
+                    new CourseDAO("Degree in Computer Science", "Level 7, Degree in Computer Science", "COMPSCI-L7");
+            Course degCompSci = new Course(dao2);
+
             degCompSci.AddSubjectByYear(1, ds.GetSubject("PROG001"));
             degCompSci.AddSubjectByYear(1, ds.GetSubject("PROC001"));
             degCompSci.AddSubjectByYear(2, ds.GetSubject("DATA01"));
             degCompSci.AddSubjectByYear(2, ds.GetSubject("LAW01"));
             degCompSci.AddSubjectByYear(3, ds.GetSubject("FINAL001"));
+
             ds.AddUpdateCourse(degCompSci);
-            Logger.Info($"Created course - {degCompSci}");
+            Logger.Info($"LectureManagementSystem: Created course - {degCompSci}");
         }
 
         if (ds.GetCourse("ARTS-L7") == null) {
-            Course arts = new Course("Bachelor of Arts", "ARTS-L7",
-                    "Level 7, Bachelor of Arts and other useless stuff");
+            CourseDAO dao3 = 
+                    new CourseDAO("Bachelor of Arts", "Level 7, Bachelor of Arts and other useless stuff", "ARTS-L7");
+            Course arts = new Course(dao3);
+
             arts.AddSubjectByYear(1, ds.GetSubject("READ01"));
             arts.AddSubjectByYear(1, ds.GetSubject("ETHICS01"));
             arts.AddSubjectByYear(2, ds.GetSubject("PSYC01"));
             arts.AddSubjectByYear(2, ds.GetSubject("FRIES01"));
+
             ds.AddUpdateCourse(arts);
-            Logger.Info($"Created course - {arts}");
+            Logger.Info($"LectureManagementSystem: Created course - {arts}");
         }
     }
 

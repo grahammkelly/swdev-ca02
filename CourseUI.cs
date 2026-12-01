@@ -28,7 +28,7 @@ public class CourseSelectionUI : UI {
     private DataStore _ds;
 
     public CourseSelectionUI() :
-            base("Course", "Select a Course", new List<char> { 'N', 'D'},
+            base("Course", "Select a Course", new List<char> { 'N', 'n', 'D', 'd'},
                     "'N' - New Course, 'D' - Delete selected Course") {
         Logger.Info("CourseSelectionUI: Course Selection UI initialising");
         _ds = DataFactory.GetDatastore();
@@ -48,50 +48,57 @@ public class CourseSelectionUI : UI {
     }
 
     private void RemoveCourseFromLists(int selectedIdx) {
+        Logger.Debug($"CourseSelectionUI: Before removal - Course lines count: {_courseLines.Count}, and code count: {_courseCodes.Count}");
         _courseLines.RemoveAt(selectedIdx);
         _courseCodes.RemoveAt(selectedIdx);
+        Logger.Debug($"CourseSelectionUI: After removal - Course lines count: {_courseLines.Count}, and code count: {_courseCodes.Count}");
     }
 
     protected override List<string> GetItemsToDisplay() => _courseLines;
 
     // Handles menu selection. Returns a bool as to whether the course list wss changed or not (whether to reload it!)
-    protected override void HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+    protected override bool HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
         Logger.Debug($"CourseSelectionUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+        bool changesMade = false;
         switch (keyPressed.KeyChar) {
-            case 'N':
+            case 'N':   //Fall thru to handle lowercase 'n' as well
+            case 'n':
                 // Create a new Course and allow the user to edit it's details
                 Logger.Debug("CourseSelectionUI: Adding new course");
-                Course newCourse = new Course("", "", "");
-                bool escPressed = (new CourseDetailsUI(newCourse, true).Display());
-                if (!escPressed) {
+                Course newCourse = new Course();
+                bool escPressed = (new CourseDetailsUI(_ds, newCourse, true).Display());
+                if (!escPressed && newCourse.Code != "") {
                     _ds.AddUpdateCourse(newCourse);
                     _ds.Save();
                     AddCourseToLists(newCourse);
                 }
+                changesMade = true;
+
                 break;
-            case 'D':
+            case 'D':   //Fall thru to handle lowercase 'd' as well
+            case 'd':
                 // Delete the currently selected course
                 Logger.Info($"CourseSelectionUI: Deleting course with code: {_courseCodes[selectedIdx]}");
 
                 //Danger - Not asking for confirmation here!!!!!
-                RemoveCourseFromLists(selectedIdx);
                 _ds.RemoveCourse(_courseCodes[selectedIdx]);
                 _ds.Save();
-
-                //TODO - What if we remove the last item in the list? How to handle the selected index afterwards?
+                RemoveCourseFromLists(selectedIdx);
+                changesMade = true;
 
                 break;
             default:
 
                 break;
         }
+        return changesMade;
     }
 
     protected override void PerformSelectAction(int selectedIdx) {
         bool escPressed = false;
         Course c = _ds.Courses[_courseCodes[selectedIdx]];
         Logger.Trace($"CourseSelectionUI: Opening Course details UI for course {c}");
-        escPressed = new CourseDetailsUI(c).Display();
+        escPressed = new CourseDetailsUI(_ds, c).Display();
         Logger.Trace($"CourseSelectionUI: Course details UI escPressed={escPressed} - Course state now: {c}");
 
         if (!escPressed) {
@@ -103,6 +110,16 @@ public class CourseSelectionUI : UI {
 }
 
 public class CourseDetailsUI : UI {
+    private class SubjectYr {
+        public Subject Subject { get; set; }
+        public int Year { get; set; }
+
+        public SubjectYr(Subject subject, int year) {
+            Subject = subject;
+            Year = year;
+        }
+    }
+
     private Course _originalCourse; //Reference to the original course
     private Course _course; //Deep clone of the course we're acting on. Any changes will NOT be reflected in the persistence until explicitly stored 
 
@@ -113,10 +130,14 @@ public class CourseDetailsUI : UI {
 
     private int _fieldEditStartPos;
 
-    public CourseDetailsUI(Course course, bool isNewCourse = false) :
-            base("Edit Course Details", "Edit Course Details", new List<char> { 'A', 'R' }) {
-        Logger.Info($"CourseDetailsUI: Course Details UI initialised for course with code: {course.Code}");
+    Dictionary<int, SubjectYr> _subjectByLine = new Dictionary<int, SubjectYr>();
 
+    private DataStore _ds;
+
+    public CourseDetailsUI(DataStore ds, Course course, bool isNewCourse = false) :
+            base("Edit Course Details", "Edit Course Details", new List<char> { 'A', 'a', 'R', 'r' }) {
+        Logger.Info($"CourseDetailsUI: Course Details UI initialised for course with code: {course.Code}");
+        _ds = ds;
         _originalCourse = course;
         _course = course.Clone();
         _isNewCourse = isNewCourse;
@@ -130,6 +151,7 @@ public class CourseDetailsUI : UI {
     private void LoadCourseDetailsForDisplay(Course course) {
         _displayLines.Clear();
         _skipIndexes.Clear();
+        _subjectByLine.Clear();
 
         _displayLines.Add(GetDisplayLine("Code", _course.Code));
         _displayLines.Add(GetDisplayLine("Title", _course.Title));
@@ -137,7 +159,10 @@ public class CourseDetailsUI : UI {
         foreach (int yr in _course.SubjectsByYear.Keys) {
             _displayLines.Add($"Year {yr} subjects:");
             _skipIndexes.Add(_displayLines.Count-1); // Skip the line for the year header
-            _course.SubjectsByYear[yr].ForEach(subject => _displayLines.Add(SubjectLine(subject)));
+            _course.SubjectsByYear[yr].ForEach(subject => {
+                _displayLines.Add(SubjectLine(subject));
+                _subjectByLine[_displayLines.Count-1] = new SubjectYr(subject, yr) ;
+            });
         }
     }
 
@@ -152,107 +177,145 @@ public class CourseDetailsUI : UI {
     private string SubjectLine(Subject subject) => $"    {subject.Code} - {subject.Title}";
 
     protected override bool ShouldSkipLine(int lineIdx) {
-        Logger.Trace($"CourseDetailsUI: Skip check for line {lineIdx} - {_skipIndexes.Contains(lineIdx)} [SkipLines: {string.Join(",", _skipIndexes)} ]");
+        Logger.Trace($"CourseDetailsUI: Should skip line {lineIdx} (skipLines: [{string.Join(", ", _skipIndexes)}])? {_skipIndexes.Contains(lineIdx)}");
         return _skipIndexes.Contains(lineIdx);
     }
+    
 
-    protected override void HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+    protected override bool HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
         Logger.Debug($"CourseDetailsUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+        bool changesMade = false;
         switch (keyPressed.KeyChar) {
-            case 'A':
-                // bool added = AddSubjectToCourse();
-                // if (added) {
-                //     //Reload the course details (subject may have been in any year!)
-                //     LoadCourseDetailsForDisplay(_course);
-                // }
+            case 'A':   //Fall thru to handle lowercase 'a' as well
+            case 'a':
+                changesMade = AddSubjectToCourse(GetMenuLineNum());
+                DisplayAvailableOptions();  //Redisplay the available options to the user
+                if (changesMade) {
+                    //Reload the course details (subject may have been in any year!)
+                    LoadCourseDetailsForDisplay(_course);
+                }
                 // Add a subject to the course
                 break;
-            case 'R':
+            case 'R':   //Fall thru to handle lowercase 'r' as well
+            case 'r':
                 //Remove the selected subject from the course
                 //First check if we have selected a subject line
                 if (selectedIdx > 3) {   //Hard coded, code, title & Description, after that it's subject lines (Not 
                                          // worried about off-by-1 as next line is a skip line always)
-                    Logger.Debug($"Removing subject at index {selectedIdx}");
+                    Logger.Debug($"CourseDetailsUI: Removing subject at index {selectedIdx}");
 
                     // Now, remove a subject from the course
+                    changesMade = RemoveSubject(selectedIdx);
+                    if (changesMade) {
+                        LoadCourseDetailsForDisplay(_course);
+                    }
                 } else {
-                    Logger.Trace($"Index {selectedIdx} is not a subject line");
+                    Logger.Trace($"CourseDetailsUI: Index {selectedIdx} is not a subject line");
                 }
                 break;
             default:
                 if (keyPressed.Key == ConsoleKey.Spacebar) {
-                    Logger.Debug($"CourseDetailsUI: Save the course details - {_course.ToString()}");
+                    Logger.Debug($"CourseDetailsUI: CourseDetailsUI: Save the course details - {_course.ToString()}");
                     _originalCourse.UpdateFrom(_course);
                 }
                 break;
         }
+        return changesMade;
     }
 
-    //Generally hate to commit code that is commented out (that's what source control is for), but in this case 
-    // indicating what I will be implementing.
-    // private bool AddSubjectToCourse() {
-    //     bool added = false;
-    //     Subject? subject = null;
-    //     int yr = GetSubjectYear(subjEntryLine);
-    //     if (yr > 0) {
-    //         subject = GetSubjectToAdd(subjEntryLine+1);
-    //         Logger.Debug($"Attempting to add subject {(subject?.Code ?? "null")} for year {yr}");
-    //     }
-    //     if (subject != null) {  //No need to check year as subject can only be non-empty if year was valid
-    //         //Check if the subject exists for this year on the course (we will allow the same subject to be added on multiple years but NOT multiple times on the same year!)
-    //         if (_course.SubjectsByYear.ContainsKey(yr) && _course.SubjectsByYear[yr].Contains(subject)) {
-    //             WriteUIErrorToConsole($"Subject {subject.Code} is already on the list for year {yr}.");
-    //         } else {
-    //             if (!_course.SubjectsByYear.ContainsKey(yr)) {
-    //                 _course.SubjectsByYear[yr] = new List<Subject>();
-    //             }
-    //             _course.SubjectsByYear[yr].Add(subject);
-    //             Logger.Debug($"Added subject. Course is now - {_course}");
-    //             added = true;
-    //         }
-    //     }
-    //     return added;
-    // }
+    private bool RemoveSubject(int selectedIdx) {
+        //Figure out the year and subject code
+        int year = 0;
+        string subjectCode = "";
+        // Logic to determine the year and subject code based on selectedIdx goes here
+        SubjectYr? sy = _subjectByLine[selectedIdx];
+        if (sy != null) {
+            year = sy.Year;
+            subjectCode = sy.Subject.Code;
+        }
+        _course.RemoveSubjectFromYear(year, subjectCode);
 
-    // private int GetSubjectYear(int subjEntryLine) {
-    //     int yr = 0;
-    //     while (yr == 0) {
-    //         Console.SetCursorPosition(0, subjEntryLine);
-    //         Console.Write("Adding a subject for the course. What year of the course? ");
-    //         ConsoleKeyInfo key = Console.ReadKey();
-    //         switch (key.Key) {
-    //             case ConsoleKey.Escape:
-    //                 yr = -1; // Indicate escape pressed
-    //                 break;
-    //             default:
-    //                 yr = key.KeyChar - '0';
-    //                 if (yr == 0) {
-    //                     WriteError("Year cannot be 0.");
-    //                     yr = 0;
-    //                 } else if (yr > 9) {
-    //                     WriteError("Invalid course year. Must enter a year between 1 and 9 (inclusive).");
-    //                     yr = 0;
-    //                 }
-    //                 break;
-    //         }
-    //     }
-    //     return yr;
-    // }
+        return true;
+    }
 
-    // private Subject? GetSubjectToAdd(int subjEntryLine) {
-    //     string? code = null;
-    //     while (code == null) {
-    //         Console.SetCursorPosition(0, subjEntryLine);
-    //         Console.Write("Enter the subject code: ");
-    //         code = Console.ReadLine().ToUpper();
-    //         if (code != "" && !_db.Subjects.ContainsKey(code)) {
-    //             WriteUIErrorToConsole($"Subject {code} does not exist in the database.");
-    //             code = null; // Reset code to prompt again
-    //             ClearToEndOfLineFrom(24, subjEntryLine);   //Clear out the incorrect code!
-    //         }
-    //     }
-    //     return string.IsNullOrEmpty(code.Trim()) ? null : _db.Subjects[code];  //We know this will always be non-null due to the 'ContainsKey'check above
-    // }
+    private bool AddSubjectToCourse(int inputEntryLineNum) {
+        bool added = false;
+        Subject? subject = null;
+
+        Console.SetCursorPosition(0, inputEntryLineNum);
+        ClearCurrentLine(); // Clear the current line for input
+        Console.WriteLine("Year module should be studied:       Subject Code: ");
+
+        Console.SetCursorPosition(31, inputEntryLineNum); // Move cursor to the input line for the year
+
+        int yr = GetSubjectYear(inputEntryLineNum, 31); //From line above, year should be entered on col 31
+        if (yr > 0) {
+            subject = GetSubjectToAdd(inputEntryLineNum, 51);   // ...and the subject code on col 51
+            Logger.Info($"CourseDetailsUI: Attempting to add subject {(subject?.Code ?? "null")} for year {yr}");
+        }
+        if (subject != null) {  //No need to check year as subject can only be non-empty if year was valid
+            //Check if the subject exists for this year on the course (we will allow the same subject to be added on multiple years but NOT multiple times on the same year!)
+            if (_course.SubjectsByYear.ContainsKey(yr) && _course.SubjectsByYear[yr].Contains(subject)) {
+                WriteError($"Subject {subject.Code} is already on the list for year {yr}.");
+                Logger.Debug($"CourseDetailsUI: Course {_course} already contains subject {subject.Code} already exists for year {yr} on ");
+            } else {
+                if (!_course.SubjectsByYear.ContainsKey(yr)) {
+                    _course.SubjectsByYear[yr] = new List<Subject>();
+                }
+                _course.SubjectsByYear[yr].Add(subject);
+                Logger.Debug($"CourseDetailsUI: Added subject. Course is now - {_course}");
+                added = true;
+            }
+        }
+        return added;
+    }
+
+    private int GetSubjectYear(int inputEntryLineNum, int dataEntryColumnNum) {
+        int yr = 0;
+        while (yr == 0) {
+            Console.SetCursorPosition(dataEntryColumnNum, inputEntryLineNum);
+
+            Console.CursorVisible = true;
+            ConsoleKeyInfo key = Console.ReadKey(false);
+            Console.CursorVisible = false;
+
+            switch (key.Key) {
+                case ConsoleKey.Escape:
+                    yr = -1; // Indicate escape pressed
+                    break;
+                default:
+                    yr = key.KeyChar - '0';
+                    if (yr == 0) {
+                        WriteError("Year cannot be 0.");
+                        yr = 0;
+                    } else if (yr > 9) {
+                        WriteError("Invalid course year. Must enter a year between 1 and 9 (inclusive).");
+                        yr = 0;
+                    }
+                    break;
+            }
+        }
+        return yr;
+    }
+
+    private Subject? GetSubjectToAdd(int subjEntryLine, int dataEntryColumnNum) {
+        string? code = null;
+        while (code == null) {
+            Console.SetCursorPosition(dataEntryColumnNum, subjEntryLine);
+            ClearLineNum(subjEntryLine, dataEntryColumnNum);
+            
+            Console.CursorVisible = true;
+            code = Console.ReadLine()?.Trim().ToUpper() ?? "";
+            Console.CursorVisible = false;
+
+            if (code != "" && !_ds.Subjects.ContainsKey(code)) {
+                WriteError($"Subject {code} does not exist in the database.");
+                code = null; // Reset code to prompt again
+                ClearLineNum(subjEntryLine, dataEntryColumnNum);   //Clear out the incorrect code!
+            }
+        }
+        return string.IsNullOrEmpty(code.Trim()) ? null : _ds.Subjects[code];  //We know this will always be non-null due to the 'ContainsKey'check above
+    }
 
     protected override bool ExitUI(ConsoleKeyInfo keyPressed) {
         return keyPressed.Key == ConsoleKey.Escape || keyPressed.Key == ConsoleKey.Spacebar;
@@ -290,8 +353,14 @@ public class CourseDetailsUI : UI {
         if ("" != newContents) {
             switch (selectedIdx) {
                 case 0:
-                    _course.Code = newContents;
-                    _displayLines[selectedIdx] = GetDisplayLine("Code", newContents);
+                    //Make sure the course code is unique
+                    if (_ds.Courses.ContainsKey(newContents)) {
+                        Logger.Warning($"Course code {newContents} already exists on DB, not allowing");
+                        WriteError("Course code already exists. Please enter a unique code.");
+                    } else {
+                        _course.Code = newContents;
+                        _displayLines[selectedIdx] = GetDisplayLine("Code", newContents);
+                    }
                     break;
                 case 1:
                     _course.Title = newContents;
