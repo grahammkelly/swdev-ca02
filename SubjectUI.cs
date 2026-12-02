@@ -27,7 +27,7 @@ public class SubjectSelectionUI :UI {
 
     public SubjectSelectionUI() :
             base("Subjects", "Select a Subject", new List<char> { 'E', 'e', 'C', 'c', 'D', 'd' },
-                    "'E' - New Exam based Subject, 'C' - New Continuous Assessment based Subject, 'D' - Delete selected Subject") {
+                    "'E' - New Exam based Subject, 'C' - New CA based Subject, 'D' - Delete selected Subject") {
         Logger.Info("SubjectSelectionUI: Subject Selection UI initialising");
 
         _ds = DataFactory.GetDatastore();
@@ -309,8 +309,11 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
     protected override void AddSubjectTypeSpecificLines(ContinuousAssessmentSubject subject, List<string> lines) {
         skipLine = lines.Count;
         lines.Add("Assignments:");
-        subject.Assignments.ForEach(a => lines.Add($"    {a.Title, -30} (Weight: {a.Weight})"));
+        subject.Assignments.ForEach(a => lines.Add(GetAssignmentDisplayLine(a)));
     }
+
+    private string GetAssignmentDisplayLine(Assignment assignment) => 
+            $"    {assignment.Title, -30} (Weight: {assignment.Weight})";
 
     protected override bool ShouldSkipLine(int selectedIdx)  => selectedIdx == skipLine;
 
@@ -323,6 +326,8 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
            case 'A':   //Fall thru to handle lowercase 'a' as well
            case 'a':
                 // Add an assignment to the CA subject
+                changeApplied = AddAssignment(GetMenuLineNum());
+                DisplayAvailableOptions();  //Redisplay the available options after adding an assignment (we used this line for the data entry)
                 break;
             case 'R':   //Fall thru to handle lowercase 'r' as well
             case 'r':
@@ -337,7 +342,7 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
         return changeApplied;
     }
 
-   private bool RemoveAssignment(int selectedIdx) {
+    private bool RemoveAssignment(int selectedIdx) {
         //Figure out the Assignment corresponding to the selectedIdx
         int assignmentIdx = selectedIdx - (skipLine + 1);   //Only 1 skipline for CA subjects, anything after that is an assignment
         if (assignmentIdx < 0) {
@@ -354,4 +359,58 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
         _displayLines.RemoveAt(selectedIdx);
         return true;
     }
+
+    private bool AddAssignment(int inputEntryLineNum) {
+        // Implementation for adding an assignment goes here
+        bool added = false;
+
+
+        Console.SetCursorPosition(0, inputEntryLineNum);
+        ClearCurrentLine(); // Clear the current line for input
+        Console.Write("Assignment Weight :            Title : ");
+        
+        long weight = GetAssignmentWeight(inputEntryLineNum, 20);
+
+        string? title = null;
+        if (weight > 0) {
+            title = GetAssignmentTitle(inputEntryLineNum, 39);
+        }
+
+        if (! string.IsNullOrEmpty(title?.Trim())) {
+            Assignment newAssignment = new Assignment(title, weight);
+            _subject.AddAssignment(newAssignment);
+            // _displayLines.Add(GetAssignmentDisplayLine(newAssignment));
+            LoadSubjectDetailsForDisplay(_subject);
+
+            added = true;
+
+            Logger.Debug($"ContinuousAssessmentSubjectDetailsUI: Added assignment. Subject details now [{_subject}]");
+        }
+        return added;
+    }
+
+    private long GetAssignmentWeight(int inputEntryLineNum, int cursorLeft) {
+        Console.SetCursorPosition(cursorLeft, inputEntryLineNum);
+        Console.CursorVisible = true;
+        try {
+            if (long.TryParse(Console.ReadLine(), out long weight)) {
+                return weight;
+            }
+            Logger.Warning("ContinuousAssessmentSubjectDetailsUI: Invalid weight entered.");
+            return 0;
+        } finally {
+            Console.CursorVisible = false;  //Always make sure cursor is invisible again
+        }
+    }
+
+    private string? GetAssignmentTitle(int inputEntryLineNum, int cursorLeft) {
+        Console.SetCursorPosition(cursorLeft, inputEntryLineNum);
+        Console.CursorVisible = true;
+        try {
+            return Console.ReadLine();
+        } finally {
+            Console.CursorVisible = false;  //Always make sure cursor is invisible again
+        }
+    }
+
 }
