@@ -215,7 +215,7 @@ public class CourseDetailsUI : UI {
                 break;
             default:
                 if (keyPressed.Key == ConsoleKey.Spacebar) {
-                    Logger.Debug($"CourseDetailsUI: CourseDetailsUI: Save the course details - {_course.ToString()}");
+                    Logger.Debug($"CourseDetailsUI: Save the course details - {_course.ToString()}");
                     _originalCourse.UpdateFrom(_course);
                 }
                 break;
