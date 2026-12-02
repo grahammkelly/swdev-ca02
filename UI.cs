@@ -197,7 +197,7 @@ public abstract class UI {
         ClearError();
         switch (keyPressed.Key) {
             case ConsoleKey.UpArrow:
-                Logger.Trace($"UI: Up arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
+                // Logger.Trace($"UI: Up arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
 
                 //Handle the up arrow.
                 // If we're mnomt at the top of the UIO's display, move the selecvtion up 1
@@ -225,7 +225,7 @@ public abstract class UI {
 
                 break;
             case ConsoleKey.DownArrow:
-                Logger.Trace($"UI: Down arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
+                // Logger.Trace($"UI: Down arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
 
                 //Handle down arrow key
                 // If we're not at the bottom of the list or displayed items, move the selection down 1 item
