@@ -56,46 +56,76 @@ public class SubjectSelectionUI :UI {
    // Handles menu selection. Returns a bool as to whether the course list wss changed or not (whether to reload it!)
     protected override bool HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
         Logger.Debug($"SubjectSelectionUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+        bool changeApplied = false;
         switch (keyPressed.KeyChar) {
-            case 'E':
+            case 'E':   //Fall through to handle lower case char as well
+            case 'e':
                 // Create a new TestedSubject and allow the user to edit it's details
-                Logger.Debug("SubjectSelectionUI: Adding new TestedSubject");
+                Logger.Debug("SubjectSelectionUI: Adding new TestedSubject (Exam based subject)");
 
                 TestedSubject newTestedSubject = new TestedSubject("", 0, "", "", "", 0);
-                bool escPressed = (new TestedSubjectDetailsUI(newTestedSubject).Display());
+                bool escPressed = (new TestedSubjectDetailsUI(_ds, newTestedSubject, true).Display());
                 if (!escPressed) {
                     _ds.AddUpdateSubject(newTestedSubject);
                     _ds.Save();
                     AddSubjectToLists(newTestedSubject);
                 }
+                changeApplied = true;
                 break;
-            case 'C':
+            case 'C':   //Fall through to handle lower case char as well
+            case 'c':
                 //Create a new ContinuousAssessmentSubject and allow the user to edit it's details
                 Logger.Debug("SubjectSelectionUI: Adding new ContinuousAssessmentSubject");
 
                 ContinuousAssessmentSubject newCASubject = new ContinuousAssessmentSubject("", 0, "", "", "");
-                escPressed = (new ContinuousAssessmentSubjectDetailsUI(newCASubject).Display());
+                escPressed = (new ContinuousAssessmentSubjectDetailsUI(_ds, newCASubject, true).Display());
                 if (!escPressed) {
                     _ds.AddUpdateSubject(newCASubject);
                     _ds.Save();
                     AddSubjectToLists(newCASubject);
                 }
+                changeApplied = true;
                 break;
-            case 'D':
+            case 'D':   //Fall through to handle lower case char as well
+            case 'd':
                 // Delete the currently selected course
                 Logger.Info($"SubjectSelectionUI: Deleting subject with code: {_subjects[selectedIdx].Code}");
 
                 //Danger - Not asking for confirmation here!!!!!
-                RemoveSubjectFromLists(selectedIdx);
-                _ds.RemoveSubject(_subjects[selectedIdx].Code);
-                _ds.Save();
+                //Check if the subject is used for any course before removing it
+                List<string> coursesUsingSubject = IsSubjectStudiedInAnyCourse(_subjects[selectedIdx].Code);
+                if (coursesUsingSubject.Count == 0) {
+                    Logger.Debug($"SubjectSelectionUI: Subject (index {selectedIdx}) { _subjects[selectedIdx].Code } is not studied in any course. Proceeding with deletion.");
 
-                //TODO - What if we remove the last item in the list? How to handle the selected index afterwards?
+                    _ds.RemoveSubject(_subjects[selectedIdx].Code);
+                    _ds.Save();
+                    RemoveSubjectFromLists(selectedIdx);
+
+                    changeApplied = true;
+                } else {
+                    Logger.Warning($"SubjectSelectionUI: Unable to delete subject. Subject is studied on the following courses [{string.Join(", ", coursesUsingSubject)}].");
+                    WriteError($"Unable to delete {_subjects[selectedIdx].Code}. Studied on courses: [{string.Join(", ", coursesUsingSubject)}]");
+                }
 
                 break;
             default:
 
                 break;
+        }
+        return changeApplied;
+    }
+
+    //Attempt to use LINQ
+    private List<string> IsSubjectStudiedInAnyCourse(string subjectCode) =>
+        _ds.Courses.Values.Where(c => IsSubjectStudiedOnCourse(c, subjectCode))
+            .Select(c => c.Code)
+            .ToList();
+
+    private bool IsSubjectStudiedOnCourse(Course c, string subjectCode) {
+        foreach (int yr in c.SubjectsByYear.Keys) {
+            if (c.SubjectsByYear[yr].Any(s => s.Code == subjectCode)) {
+                return true;    //Return as soon as one is found!
+            }
         }
         return false;
     }
@@ -105,9 +135,9 @@ public class SubjectSelectionUI :UI {
         Subject s = _subjects[selectedIdx];
         Logger.Trace($"SubjectSelectionUI: Selected subject: {s}");
         if (_subjects[selectedIdx] is TestedSubject) {
-            escPressed = (new TestedSubjectDetailsUI((TestedSubject)s).Display());
+            escPressed = (new TestedSubjectDetailsUI(_ds, (TestedSubject)s).Display());
         }  else if (_subjects[selectedIdx] is ContinuousAssessmentSubject) {
-            escPressed = (new ContinuousAssessmentSubjectDetailsUI((ContinuousAssessmentSubject)s).Display());
+            escPressed = (new ContinuousAssessmentSubjectDetailsUI(_ds, (ContinuousAssessmentSubject)s).Display());
         }
         Logger.Trace($"SubjectSelectionUI: Esc pressed: {escPressed} - Subject new state: {s}");
 
@@ -128,7 +158,10 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
 
     private bool _isNewSubject;
 
-    public SubjectDetailsUI(T subject, bool isNewSubject, List<char>? acceptableChars = null) : base("Subject Details", "Edit the details of the subject", acceptableChars) {
+    private DataStore _ds;
+
+    public SubjectDetailsUI(DataStore ds, T subject, bool isNewSubject, List<char>? acceptableChars = null) : base("Subject Details", "Edit the details of the subject", acceptableChars) {
+        _ds = ds;
         _originalSubject = subject;
         _subject = (T)subject.Clone();
         _isNewSubject = isNewSubject;
@@ -197,8 +230,13 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
         if ("" != newContents) {
             switch (selectedIdx) {
                 case 0:
-                    _subject.Code = newContents;
-                    _displayLines[0] = GetDisplayLine("Code", _subject.Code);
+                    if (_ds.Subjects.ContainsKey(newContents)) {
+                        Logger.Warning($"SubjectDetailsUI: Subject code {newContents} already exists in the database.");
+                        WriteError($"Subject code {newContents} already exists. Please enter a unique code.");
+                    } else {
+                        _subject.Code = newContents;
+                        _displayLines[0] = GetDisplayLine("Code", _subject.Code);
+                    }
                     // Code line selected
                     break;
                 case 1:
@@ -239,11 +277,13 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
         Console.CursorVisible = true;
         string input = Console.ReadLine() ?? "";
         Console.CursorVisible = false;
+        Logger.Trace($"SubjectDetailsUI: New field contents entered: {input}");
         return input;
     }
 
     //If it's an existing Subject we cannot select the 'code' line. Otherwise, check if there are type sopecific restrictions
     protected override bool AllowedToSelect(int selectedIdx) {
+        Logger.Trace($"SubjectDetailsUI: Checking if line {selectedIdx} is allowed to be selected. - Is new subject: {_isNewSubject}. Type specific check {AllowedToSelectForType(selectedIdx)}");
         if (selectedIdx == 0) {
             return _isNewSubject;
         }
@@ -263,7 +303,8 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
 }
 
 public class TestedSubjectDetailsUI : SubjectDetailsUI<TestedSubject> {
-    public TestedSubjectDetailsUI(TestedSubject subject, bool isNewSubject = false) : base(subject, isNewSubject) {}
+    public TestedSubjectDetailsUI(DataStore ds, TestedSubject subject, bool isNewSubject = false) : 
+            base(ds, subject, isNewSubject) {}
 
     protected override void AddSubjectTypeSpecificLines(TestedSubject subject, List<string> lines) {
         TestedSubject testedSubject = (TestedSubject)subject;
@@ -274,9 +315,11 @@ public class TestedSubjectDetailsUI : SubjectDetailsUI<TestedSubject> {
         switch (selectedIdx) {
             case 5: //Exam duration
                 try {
+                    Console.CursorVisible = true;
                     _subject.ExamDuration = long.Parse(newContents);
                     _displayLines[5] = GetDisplayLine("Exam duration", _subject.ExamDuration);
                 } catch (FormatException) {
+                    Console.CursorVisible = false;
                     WriteError("Invalid number format for Exam Duration.");
                 }
                 break;
@@ -293,8 +336,8 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
 
     private int skipLine = -1;
 
-    public ContinuousAssessmentSubjectDetailsUI(ContinuousAssessmentSubject subject, bool isNewSubject = false) :
-            base(subject, isNewSubject, new List<char>() { 'A', 'a', 'R', 'r' }) {}
+    public ContinuousAssessmentSubjectDetailsUI(DataStore ds, ContinuousAssessmentSubject subject, bool isNewSubject = false) :
+            base(ds, subject, isNewSubject, new List<char>() { 'A', 'a', 'R', 'r' }) {}
 
    protected override void DisplayAvailableOptions() {
         int currentLine = Console.CursorTop;

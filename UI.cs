@@ -31,6 +31,8 @@ public abstract class UI {
 
     protected int _maxScreenWidth = Console.WindowWidth;
 
+    private string lastError = "";
+
     // I attempted to make the displayable window dynamic (detect if less than a specific amount of items and adjust 
     // the display window to suit), but was too complex for the time I have. Left the vars here though so I can revisit 
     // if I have the time and inclination.
@@ -94,6 +96,8 @@ public abstract class UI {
         DisplayUITitle();
         DisplaySelectableItems();
         DisplayAvailableOptions();
+
+        WriteError();   //Leave any error that had been displayed previously on the screen
     }
 
     protected int GetMenuLineNum() => _lastDisplayLineNum + OPTION_OFFSET_FROM_LASTLINE;
@@ -190,6 +194,13 @@ public abstract class UI {
     // but we'll allow the subtypes to define how they want to define what is acceptable or not.
     protected virtual bool IsAcceptableUISpecificOption(ConsoleKeyInfo key) => _acceptableChars.Contains(key.KeyChar);
 
+    protected void LogAndPause(string message) {
+        Logger.Trace(message);
+        Console.CursorVisible = true;
+        Console.ReadKey(true);  //Doing nothing with the key pressed. Just need this because debug won;t work in VSCode for console input (at least on Mac!)
+        Console.CursorVisible = false;
+    }
+
     //Handles the generic key presses (up/down, Enter and Esc, allowed for _every_ UI). Defers to sub-type specific
     // specififc handling for any other detected key presses, to allow sub-types to add their own behavior.
     protected void HandleMenuSelection(ConsoleKeyInfo keyPressed) {
@@ -197,59 +208,10 @@ public abstract class UI {
         ClearError();
         switch (keyPressed.Key) {
             case ConsoleKey.UpArrow:
-                // Logger.Trace($"UI: Up arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
-
-                //Handle the up arrow.
-                // If we're mnomt at the top of the UIO's display, move the selecvtion up 1
-                // Otherwise, if we're on the top line of the UI's display window and there are undisplayed items above, 
-                // scroll the entire displayed data and select the new top item displayed
-                if (_currentLineNum == _firstDisplayLineNum) { //On the top displayable line
-                    if (OnFirstSelectableItem()) { //Cannot go up any further
-                        Logger.Trace("UI: Already at the top of the list.");
-                        MarkCurrentSelectedLine();
-                        return;
-                    }
-                    _currentTopIdx--;
-                    DisplaySelectableItems();
-                } else {
-                    _currentLineNum--;
-                }
-
-                // Some lines are 'unselectable' and should be skipped. For example, headers of sections (like the
-                //  year number on modules in a course, etc.).
-                // These _always_ occur inside the items list (i.e. at least the second line of the items, and at most 
-                // the second last), so no need to worry about this pushing the selection out of bounds.
-                if (ShouldSkipLine(CalculateSelectedItemIdx())) {
-                    HandleMenuSelection(keyPressed);    //Go up again!
-                }
-
+                NavigateUp();
                 break;
             case ConsoleKey.DownArrow:
-                // Logger.Trace($"UI: Down arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
-
-                //Handle down arrow key
-                // If we're not at the bottom of the list or displayed items, move the selection down 1 item
-                // Oterwise, if we're at the bottom of the displayed window and there are undisplayed items below, 
-                // scroll the entire displayed data and select the new bottom item displayed
-                if (_currentLineNum == _lastDisplayLineNum) { //On the bottom displayable line
-                    if (OnLastSelectableItem()) { //Cannot go down any further
-                        Logger.Trace("UI: Already at the bottom of the list.");
-                        MarkCurrentSelectedLine();
-                        return;
-                    }
-                    _currentTopIdx++;
-                    DisplaySelectableItems();
-                } else if (!OnLastSelectableItem()) {
-                    _currentLineNum++;
-                } else {
-                    Logger.Trace("UI: On the last selectable item."); //Different error to the scrollable one so I can detect it visually
-                }
-
-                // Again, skip any 'unselectable' lines. 
-                if (ShouldSkipLine(CalculateSelectedItemIdx())) {
-                    HandleMenuSelection(keyPressed);    //Go down again!
-                }
-
+                NavigateDown();
                 break;
             case ConsoleKey.Enter:
                 Logger.Trace($"UI: Enter key. Currently selected item: {CalculateSelectedItemIdx()} - {GetItemsToDisplay()[CalculateSelectedItemIdx()]}");
@@ -283,6 +245,61 @@ public abstract class UI {
                 break;
         }
         MarkCurrentSelectedLine();
+    }
+
+    private void NavigateUp() {
+        // Logger.Trace($"UI: Up arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
+
+        //Handle the up arrow.
+        // If we're mnomt at the top of the UIO's display, move the selecvtion up 1
+        // Otherwise, if we're on the top line of the UI's display window and there are undisplayed items above, 
+        // scroll the entire displayed data and select the new top item displayed
+        if (_currentLineNum == _firstDisplayLineNum) { //On the top displayable line
+            if (OnFirstSelectableItem()) { //Cannot go up any further
+                // Logger.Trace("UI: Already at the top of the list.");
+                MarkCurrentSelectedLine();
+                return;
+            }
+            _currentTopIdx--;
+            DisplaySelectableItems();
+        } else {
+            _currentLineNum--;
+        }
+
+        // Some lines are 'unselectable' and should be skipped. For example, headers of sections (like the
+        //  year number on modules in a course, etc.).
+        // These _always_ occur inside the items list (i.e. at least the second line of the items, and at most 
+        // the second last), so no need to worry about this pushing the selection out of bounds.
+        if (ShouldSkipLine(CalculateSelectedItemIdx())) {
+            NavigateUp();    //Go up again!
+        }        
+    }
+
+    private void NavigateDown() {
+        // Logger.Trace($"UI: Down arrow. Current top idx: {_currentTopIdx}, current bottom idx: {CurrentBottomIdx}, current line number: {_currentLineNum}");
+
+        //Handle down arrow key
+        // If we're not at the bottom of the list or displayed items, move the selection down 1 item
+        // Oterwise, if we're at the bottom of the displayed window and there are undisplayed items below, 
+        // scroll the entire displayed data and select the new bottom item displayed
+        if (_currentLineNum == _lastDisplayLineNum) { //On the bottom displayable line
+            if (OnLastSelectableItem()) { //Cannot go down any further
+                // Logger.Trace("UI: Already at the bottom of the list.");
+                MarkCurrentSelectedLine();
+                return;
+            }
+            _currentTopIdx++;
+            DisplaySelectableItems();
+        } else if (!OnLastSelectableItem()) {
+            _currentLineNum++;
+        } else {
+            // Logger.Trace("UI: On the last selectable item."); //Different error to the scrollable one so I can detect it visually
+        }
+
+        // Again, skip any 'unselectable' lines. 
+        if (ShouldSkipLine(CalculateSelectedItemIdx())) {
+            NavigateDown();    //Go down again!
+        }
     }
 
     // Defines whether the 'select' action is allowed for the curent item. By default it is, but some UIs will have 
@@ -336,21 +353,29 @@ public abstract class UI {
         Console.SetCursorPosition(currentColumn, currentLine);  //Reset cursor position to original location
     }
 
-    protected void ClearError() => ClearLineNum(GetErrorLineNum());
+    protected void ClearError() {
+        ClearLineNum(GetErrorLineNum());
+        lastError = "";
+    }
 
-    protected void WriteError(string message) {
+    protected void WriteError(string message = "") {
         int currentLine = Console.CursorTop;
         int currentColumn = Console.CursorLeft;
-
-        ClearError();
-        Console.SetCursorPosition(0, GetErrorLineNum());
-        Console.WriteLine($"** ERROR: {message} ** ");
+        if (message != "") {
+            ClearError();
+            Console.SetCursorPosition(0, GetErrorLineNum());
+            Console.WriteLine($"** ERROR: {message} ** ");
+            lastError = message;
+        } else if (lastError != "") {
+            Console.SetCursorPosition(0, GetErrorLineNum());
+            Console.WriteLine($"** ERROR: {lastError} ** ");
+        }
 
         Console.SetCursorPosition(currentColumn, currentLine);  //Reset cursor position to original location
     }
 
     protected string TrimToLength(string input, int toMaxLen = -1) {
-        toMaxLen = (toMaxLen == -1 ? Console.WindowWidth: toMaxLen) - ITEM_PREFIX.Length;
+        toMaxLen = (toMaxLen == -1 ? Console.WindowWidth: toMaxLen) - (ITEM_PREFIX.Length+1);
         return input.Substring(0, Math.Min(input.Length, toMaxLen));
     }
 }
