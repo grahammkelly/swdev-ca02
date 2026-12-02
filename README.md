@@ -78,26 +78,6 @@ and display data models
 Demonstration of meeting the usage requirements (must save data, must validate input, etc.) should be evident in usage
 of the application itself.
 
-## Potential immprovements
-
-Some shortcuts were taken to meet the Assignment deadline.
-
-- **Data persistence** - This is implemented in a custom manner. _This was part of the aim of the CA_, but much better
-to use a standard persistence framework or database system. This _will_ lead to inefficiences if a large amount of data
-is being persisted.
-- **UI class hierarchy** - The '...DetailUI' classes have a lot of common funcitonality. TODO - Refactored into a base
-class and only override or implement specific logic for the type being edited in the derived classes.
-- **Logging** - The logging system is a kludge. MUCH better to use a standard logging system. TODO - Investigate using a proper
-logging framework for .NET. There seems to be a Logging extension for .NET but I did not have time to investigate it
-fully.
-- **User input** - User input is handled through `Console.ReadLine()`. This means that I cannot pre-seed field contents
-in input fields, and 'Esc' cannot be used to cancel input mid-entry. TODO - invesigate a better framework for handling
-user input in console applications.
-- **General cleanup** - A lot of code was added where I needed it, not in a logical manner to maintain. TODO - Refactor
-the methods in _almost all_ code files into a _story_ (logical sequence of operations and responsibilities).
-    - I tried to keep the code clean when writing/committing it, but it needs a deep read and further cleanup to ensure
-    maintainability and logical structure.
-
 # Project Overview
 
 ## Software requirements
@@ -160,6 +140,30 @@ this is applicable will show the 'spece' key as an option.
 Data changes are stored immediately AND on normal exit of the application (i.e. when you do NOT forcefully terminate
 it). _This may become time consuming if a lot of data is being persisted but ius a consequence of the custom data
 persistence method implemented.
+
+### Potential immprovements
+
+Some shortcuts were taken to meet the Assignment deadline.
+
+- **Data persistence** - This is implemented in a custom manner. _This was part of the aim of the CA_, but much better
+to use a standard persistence framework or database system. This _will_ lead to inefficiences if a large amount of data
+is being persisted.
+- **UI class hierarchy** - The '...DetailUI' classes have a lot of common funcitonality. TODO - Refactored into a base
+class and only override or implement specific logic for the type being edited in the derived classes.
+- **Logging** - The logging system is a kludge. MUCH better to use a standard logging system. TODO - Investigate using a proper
+logging framework for .NET. There seems to be a Logging extension for .NET but I did not have time to investigate it
+fully.
+- **User input** - User input is handled through `Console.ReadLine()`. This means that I cannot pre-seed field contents
+in input fields, and 'Esc' cannot be used to cancel input mid-entry. TODO - invesigate a better framework for handling
+user input in console applications.
+- **Input validation** - Input validation is made to check for duplicate codes, but no validation is made on cosmetic 
+aspects (field length, etc.). I omitted this to focus on the core functionality required for the assignment, but should
+really be addressed.
+- **General cleanup** - A lot of code was added where I needed it, not in a logical manner to maintain. TODO - Refactor
+the methods in _almost all_ code files into a _story_ (logical sequence of operations and responsibilities).
+    - I tried to keep the code clean when writing/committing it, but it needs a deep read and further cleanup to ensure
+    maintainability and logical structure.
+
 
 # License
 
