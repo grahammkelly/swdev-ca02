@@ -112,6 +112,7 @@ public class SubjectSelectionUI :UI {
         Logger.Trace($"SubjectSelectionUI: Esc pressed: {escPressed} - Subject new state: {s}");
 
         if (!escPressed) {
+            _ds.AddUpdateSubject(_subjects[selectedIdx]);
             _subjectLines[selectedIdx] = GetDisplayLine(_subjects[selectedIdx]);
             _ds.Save();
         }
@@ -132,14 +133,20 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
         _subject = (T)subject.Clone();
         _isNewSubject = isNewSubject;
 
+        LoadSubjectDetailsForDisplay(_subject);
+
+        //Need to ensure the ':' is aligned on all displayed lines!
+        _fieldEditStartPos = _displayLines[0].IndexOf(':') + 2 + ITEM_PREFIX.Length;
+    }
+
+    protected void LoadSubjectDetailsForDisplay(T subject) {
+        _displayLines.Clear();
+
         _displayLines.Add(GetDisplayLine("Code", _subject.Code));
         _displayLines.Add(GetDisplayLine("Title", _subject.Title));
         _displayLines.Add(GetDisplayLine("Description", _subject.Description));
         _displayLines.Add(GetDisplayLine("Credits", _subject.Credits));
         _displayLines.Add(GetDisplayLine("Lecturer", _subject.Lecturer));
-
-        //Need to ensure the ':' is aligned on all displayed lines!
-        _fieldEditStartPos = _displayLines[0].IndexOf(':') + 2 + ITEM_PREFIX.Length;
 
         AddSubjectTypeSpecificLines(subject, _displayLines);
     }
@@ -149,7 +156,7 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
     }
 
     protected string GetDisplayLine(string fieldName, Object contents) {
-        return $"{fieldName.PadRight(12)} : {contents.ToString()}";
+        return $"{fieldName.PadRight(13)} : {contents.ToString()}";
     }
 
 
@@ -168,23 +175,18 @@ public abstract class SubjectDetailsUI<T> : UI where T : Subject {
     }
 
     protected override bool HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
-        Logger.Debug($"SubjectDetailsUI: Handling UI Specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+        Logger.Debug($"SubjectDetailsUI: Handling UI Specific keypress {keyPressed.KeyChar} ({keyPressed.Key}) on index {selectedIdx}");
+        bool changeApplied = false;
         switch (keyPressed.KeyChar) {
             default:
                 if (keyPressed.Key == ConsoleKey.Spacebar) {
                     Logger.Debug($"SubjectDetailsUI: Save the subject details - {_subject.ToString()}");
                     _originalSubject.UpdateFrom(_subject);
-                } else {
-                    HandleTypeSpecificOption(keyPressed, selectedIdx);
+                    changeApplied = true;
                 }
                 break;
         }
-        return false;
-    }
-
-    protected virtual void HandleTypeSpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
-        Logger.Debug($"SubjectDetailsUI: Handling SubjectType specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
-        // Default implementation does nothing
+        return changeApplied;
     }
 
      protected override void PerformSelectAction(int selectedIdx) {
@@ -265,7 +267,7 @@ public class TestedSubjectDetailsUI : SubjectDetailsUI<TestedSubject> {
 
     protected override void AddSubjectTypeSpecificLines(TestedSubject subject, List<string> lines) {
         TestedSubject testedSubject = (TestedSubject)subject;
-        lines.Add($"Exam duration: {testedSubject.ExamDuration}");
+        lines.Add(GetDisplayLine("Exam duration", testedSubject.ExamDuration));
     }
 
     protected override void PerformSubjectTypeSpecificSelectAction(int selectedIdx, string newContents) {
@@ -279,7 +281,7 @@ public class TestedSubjectDetailsUI : SubjectDetailsUI<TestedSubject> {
                 }
                 break;
             default:
-                //nselectable line! Should never have gotten here!
+                //non-selectable line! Should never have gotten here!
                 Logger.Error("TestSubjectDetailsUI: Unselectable line selected - Check how!");
                 break;
         }
@@ -314,8 +316,9 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
 
     protected override bool AllowedToSelectForType(int selectedIdx) => selectedIdx <= skipLine;
 
-    protected override void HandleTypeSpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
-        Logger.Debug($"ContinuousAssessmentSubjectDetailsUI: Handling SubjectType specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+    protected override bool HandleUISpecificOption(ConsoleKeyInfo keyPressed, int selectedIdx) {
+        Logger.Debug($"ContinuousAssessmentSubjectDetailsUI: Handling UI specific keypress {keyPressed.KeyChar} on index {selectedIdx}");
+        bool changeApplied = false;
         switch (keyPressed.KeyChar) {
            case 'A':   //Fall thru to handle lowercase 'a' as well
            case 'a':
@@ -324,9 +327,31 @@ public class ContinuousAssessmentSubjectDetailsUI : SubjectDetailsUI<ContinuousA
             case 'R':   //Fall thru to handle lowercase 'r' as well
             case 'r':
                 // Remove an assignment from the CA subject
+                changeApplied = RemoveAssignment(selectedIdx);
                 break;
             default:
+                Logger.Trace($"ContinuousAssessmentSubjectDetailsUI: Key not handled, fall upwards. Default handling for keypress {keyPressed.KeyChar} ({keyPressed.Key}) on index {selectedIdx}");
+                base.HandleUISpecificOption(keyPressed, selectedIdx);
                 break;
         }
-   }
+        return changeApplied;
+    }
+
+   private bool RemoveAssignment(int selectedIdx) {
+        //Figure out the Assignment corresponding to the selectedIdx
+        int assignmentIdx = selectedIdx - (skipLine + 1);   //Only 1 skipline for CA subjects, anything after that is an assignment
+        if (assignmentIdx < 0) {
+            Logger.Debug($"ContinuousAssessmentSubjectDetailsUI: Attempting to remove an assignment, but non-assignment line selected: {selectedIdx}");
+            return false;
+        }
+
+        if (assignmentIdx >=  _subject.Assignments.Count) {
+            Logger.Warning($"ContinuousAssessmentSubjectDetailsUI: Detected assignment idx {assignmentIdx} out of range for removal ({_subject.Assignments.Count} assignments present)");
+            throw new ArgumentOutOfRangeException(nameof(selectedIdx), $"Assignment index {assignmentIdx} out of range for removal");
+        }
+        Logger.Debug($"ContinuousAssessmentSubjectDetailsUI: Removing assignment [{_displayLines[selectedIdx].Trim()}] at assignment index {assignmentIdx}");
+        _subject.RemoveAssignment(_subject.Assignments[assignmentIdx]);
+        _displayLines.RemoveAt(selectedIdx);
+        return true;
+    }
 }
