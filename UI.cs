@@ -156,13 +156,13 @@ public abstract class UI {
     // Get the user's key press
     private ConsoleKeyInfo GetUserOption() {
         ConsoleKeyInfo key = Console.ReadKey(true);
-        Logger.Trace($"UI: Detected key press: {key.Key} ({key.KeyChar})");
+        // Logger.Trace($"UI: Detected key press: {key.Key} ({key.KeyChar})");
         if (!ExitUI(key)) {
             while (!IsAcceptableOption(key)) {
                 WriteError("Invalid key pressed. Please try again.");
                 key = Console.ReadKey(true);
                 ClearError();
-                Logger.Trace($"UI: Detected key press: {key.Key} ({key.KeyChar})");
+                // Logger.Trace($"UI: Detected key press: {key.Key} ({key.KeyChar})");
             }
         }
         return key;
