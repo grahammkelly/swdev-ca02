@@ -59,4 +59,5 @@ nunit-*.xml
 #Ignore data files
 *.dat
 *.bkp
+*_bkp
 *.log
